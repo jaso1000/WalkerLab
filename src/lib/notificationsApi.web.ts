@@ -72,13 +72,19 @@ async function getActiveSubscription(): Promise<PushSubscription | undefined> {
   return (await registration?.pushManager.getSubscription().catch(() => undefined)) ?? undefined;
 }
 
-// Non-null only once this browser actually has an active push subscription
-// registered - reflects "is push enabled here," not "is this browser
-// logged in" (those are different questions on web, unlike native where
-// they're the same thing).
+// Non-null only once this browser has an active push subscription AND the
+// server still has it for this account - reflects "is push enabled here," not
+// "is this browser logged in". The browser's copy alone isn't enough: the
+// server drops a subscription the push service reports as expired, and the
+// browser keeps showing it. If the check itself fails, trust the browser.
 export async function getConnection(): Promise<NotificationConnection | null> {
   const subscription = await getActiveSubscription();
   if (!subscription) return null;
+  const status = await apiFetch<{ registered: boolean }>('/api/notifications/device-status', {
+    method: 'POST',
+    body: { endpoint: subscription.endpoint },
+  }).catch(() => undefined);
+  if (status && !status.registered) return null;
   const session = await apiFetch<{ state: string; username?: string; role?: 'admin' | 'user' }>('/api/auth/session').catch(() => undefined);
   return { serverUrl: window.location.origin, username: session?.username ?? '', role: session?.role };
 }
@@ -91,7 +97,13 @@ export function setPrefs(profileId: string, prefs: Partial<Record<ServiceName, b
   return apiFetch(`/api/notifications/prefs/${encodeURIComponent(profileId)}`, { method: 'PUT', body: prefs });
 }
 
-export function sendTest(profileId: string): Promise<void> {
+export interface TestResult {
+  devices: number;
+  sent: number;
+  errors: string[];
+}
+
+export function sendTest(profileId: string): Promise<TestResult> {
   return apiFetch(`/api/notifications/test/${encodeURIComponent(profileId)}`, { method: 'POST' });
 }
 
@@ -125,13 +137,15 @@ export async function registerForPushNotificationsAsync(profileId: string): Prom
   const registration = await navigator.serviceWorker.register(SERVICE_WORKER_PATH);
   await navigator.serviceWorker.ready;
   const { publicKey } = await apiFetch<{ publicKey: string }>('/api/notifications/vapid-public-key');
-  let subscription = await registration.pushManager.getSubscription();
-  if (!subscription) {
-    subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey),
-    });
-  }
+  // Only reached when notifications aren't working here (see getConnection),
+  // so a subscription left in the browser is one the server dropped as expired
+  // or never had for this account. Replace it rather than reuse a dead one.
+  const stale = await registration.pushManager.getSubscription();
+  if (stale) await stale.unsubscribe();
+  const subscription = await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(publicKey),
+  });
   const json = subscription.toJSON();
   await apiFetch('/api/notifications/register-device', {
     method: 'POST',

@@ -33,6 +33,10 @@ services:
       # between, otherwise they can fake their IP and dodge the login rate
       # limit.
       # - WALKERLAB_TRUST_PROXY=1
+      # Optional: the contact address (an email or https:// URL) that Apple,
+      # Google and Mozilla see when this server sends push notifications.
+      # Defaults to the WalkerLab project page.
+      # - WALKERLAB_VAPID_SUBJECT=you@example.com
     restart: unless-stopped
 
 volumes:

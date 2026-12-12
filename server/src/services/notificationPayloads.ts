@@ -92,7 +92,25 @@ function parseOverseerrPayload(payload: unknown): NotificationContent | undefine
   };
 }
 
+// The Test button in each service's own webhook settings. Without this the
+// service showed a successful test while no notification ever went out.
+const TEST_SERVICE_NAMES: Partial<Record<ServiceName, string>> = {
+  sonarr: 'Sonarr',
+  radarr: 'Radarr',
+  lidarr: 'Lidarr',
+  overseerr: 'Overseerr',
+};
+
+function parseTestPayload(service: ServiceName, payload: unknown): NotificationContent | undefined {
+  const name = TEST_SERVICE_NAMES[service];
+  if (!name || !isRecord(payload)) return undefined;
+  const isTest = service === 'overseerr' ? payload.notification_type === 'TEST_NOTIFICATION' : payload.eventType === 'Test';
+  return isTest ? { title: `${name} Test`, body: `${name} can send notifications to WalkerLab.` } : undefined;
+}
+
 export function parseNotificationPayload(service: ServiceName, payload: unknown): NotificationContent | undefined {
+  const test = parseTestPayload(service, payload);
+  if (test) return test;
   switch (service) {
     case 'sonarr':
       return parseSonarrPayload(payload);

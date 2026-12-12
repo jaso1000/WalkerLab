@@ -37,6 +37,27 @@ notificationRouter.param('profileId', validateIdParam);
 notificationWebhookRouter.param('profileId', validateIdParam);
 notificationWebhookRouter.param('userId', validateIdParam);
 
+// The contact address push services see for this server (the VAPID subject).
+// Apple rejects every push with 403 BadJwtToken unless it's a real-looking
+// mailto: or https:// address (`@localhost` fails - that broke all iOS
+// pushes, GitHub issue 1); Google and Mozilla don't check. The project URL is
+// a default that works with no setup. Not tied to existing subscriptions, so
+// it can change freely.
+const DEFAULT_VAPID_SUBJECT = 'https://github.com/jaso1000/WalkerLab';
+
+// WALKERLAB_VAPID_SUBJECT: a plain email, a mailto: or an https:// address.
+// Anything unusable falls back to the default with a warning, rather than
+// breaking every push.
+export function vapidSubject(): string {
+  const raw = process.env.WALKERLAB_VAPID_SUBJECT?.trim();
+  if (!raw) return DEFAULT_VAPID_SUBJECT;
+  const subject = /^(mailto:|https:)/i.test(raw) ? raw : `mailto:${raw}`;
+  const usable = /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(subject) || /^https:\/\/[^\s/]+\.[^\s/]+/i.test(subject);
+  if (usable) return subject;
+  console.warn('[notifications] WALKERLAB_VAPID_SUBJECT is not a valid email or https:// address - using the default.');
+  return DEFAULT_VAPID_SUBJECT;
+}
+
 // Lazily generates (once, on first need) and configures this instance's own
 // VAPID identity - can't happen at module load, since store.ts's data isn't
 // loaded until initStore() runs in index.ts's main(), which happens after
@@ -45,7 +66,7 @@ let vapidConfigured = false;
 function ensureVapidConfigured(): VapidKeys {
   const keys = getOrCreateVapidKeys();
   if (!vapidConfigured) {
-    webpush.setVapidDetails('mailto:walkerlab@localhost', keys.publicKey, keys.privateKey);
+    webpush.setVapidDetails(vapidSubject(), keys.publicKey, keys.privateKey);
     vapidConfigured = true;
   }
   return keys;
@@ -86,32 +107,69 @@ function buildWebhookUrls(userId: string, profileId: string, prefs: Partial<Reco
 
 // Web push only - native switched to fully local polling (see src/lib/
 // notificationPolling.ts), so there's nothing to relay to it here anymore.
-async function sendToUser(userId: string, title: string, body: string): Promise<number> {
+interface SendResult {
+  devices: number; // tried, leaving out expired ones when others are still live
+  sent: number; // accepted by the push service
+  errors: string[]; // one short, user-facing reason per distinct failure
+}
+
+// A short reason for a failed push: which push service, and what it said.
+function describePushError(endpoint: string, e: unknown): string {
+  const { statusCode, body } = (e instanceof Object ? e : {}) as { statusCode?: number; body?: string };
+  let service = 'The push service';
+  try {
+    const host = new URL(endpoint).hostname;
+    if (host.endsWith('.apple.com')) service = 'Apple';
+    else if (host.endsWith('.googleapis.com')) service = 'Google';
+    else if (host.endsWith('.mozilla.com')) service = 'Mozilla';
+  } catch {
+    // Malformed endpoint - the generic name is fine.
+  }
+  if (statusCode === 404 || statusCode === 410) return 'This subscription has expired - enable notifications again on that device.';
+  if (statusCode === undefined) return `${service} couldn't be reached from the server.`;
+  let reason: unknown;
+  try {
+    reason = JSON.parse(body ?? '').reason;
+  } catch {
+    // Not every push service answers with JSON.
+  }
+  return `${service} rejected the notification (${statusCode}${typeof reason === 'string' ? ` ${reason.slice(0, 60)}` : ''}).`;
+}
+
+async function sendToUser(userId: string, title: string, body: string): Promise<SendResult> {
   const devices = getPushDevices(userId);
-  if (devices.length === 0) return 0;
+  if (devices.length === 0) return { devices: 0, sent: 0, errors: [] };
   ensureVapidConfigured();
   const payload = JSON.stringify({ title, body });
-  // Fire-and-forget for anything unexpected - a dead/expired subscription
+  // One device failing never stops the others - a dead/expired subscription
   // fails identically forever, though, so a 404/410 ("Gone" - confirmed
   // live: real FCM 410s in this session's own testing, "push subscription
   // has unsubscribed or expired") gets pruned from the store instead of
   // just logged. Without this, a stale subscription silently fails on
   // every future send with no way for the user to notice anything's
   // wrong - they just stop getting notifications with zero symptom.
-  await Promise.all(
+  const results = await Promise.all(
     devices.map((d) =>
-      webpush.sendNotification(d.subscription, payload).catch((e) => {
+      webpush.sendNotification(d.subscription, payload).then(() => undefined, (e: unknown) => {
+        const reason = describePushError(d.subscription.endpoint, e);
         const statusCode = e instanceof Object && 'statusCode' in e ? (e as { statusCode?: number }).statusCode : undefined;
         if (statusCode === 404 || statusCode === 410) {
           removePushDevice(userId, d.subscription.endpoint);
           console.warn('[notifications] Pruned expired web push subscription:', d.subscription.endpoint);
-          return;
+          return { reason, expired: true };
         }
         console.error('[notifications] Web push send failed:', e);
+        return { reason, expired: false };
       })
     )
   );
-  return devices.length;
+  // An expired subscription is often just this same browser's previous one
+  // (notifications turned off and on again), and it's gone from the store now
+  // - only worth reporting when there was nothing else to send to.
+  const live = results.filter((r) => !r?.expired);
+  const counted = live.length > 0 ? live : results;
+  const reasons = counted.flatMap((r) => (r ? [r.reason] : []));
+  return { devices: counted.length, sent: counted.length - reasons.length, errors: [...new Set(reasons)] };
 }
 
 notificationRouter.post('/register-device', (req, res) => {
@@ -132,6 +190,14 @@ notificationRouter.post('/register-device', (req, res) => {
     profileId,
   });
   res.json({ ok: true });
+});
+
+// Whether the server still has this browser's subscription for this account.
+// The browser's own copy outlives a server-side prune, so on its own it can't
+// say whether notifications really work here.
+notificationRouter.post('/device-status', (req, res) => {
+  const endpoint: unknown = req.body?.endpoint;
+  res.json({ registered: getPushDevices(req.userId!).some((d) => d.subscription.endpoint === endpoint) });
 });
 
 notificationRouter.get('/vapid-public-key', (_req, res) => {
@@ -183,12 +249,14 @@ notificationRouter.put('/prefs/:profileId', (req, res) => {
 });
 
 notificationRouter.post('/test/:profileId', async (req, res) => {
-  const sent = await sendToUser(req.userId!, 'WalkerLab', 'Test notification - if you can see this, it works.');
-  if (sent === 0) {
+  const result = await sendToUser(req.userId!, 'WalkerLab', 'Test notification - if you can see this, it works.');
+  if (result.devices === 0) {
     res.status(400).json({ error: 'No registered devices found for this account.' });
     return;
   }
-  res.json({ ok: true, sent });
+  // Delivery failures are part of a normal answer (some devices may have
+  // worked), so this is a 200 and the client words it from the counts.
+  res.json(result);
 });
 
 // Publicly reachable and unauthenticated by nature (see header comment) -
@@ -232,6 +300,8 @@ notificationWebhookRouter.post('/:userId/:profileId/:service/:secret', webhookLi
     res.json({ ok: true, skipped: 'unrecognized-event' });
     return;
   }
-  const sent = await sendToUser(userId, content.title, content.body);
+  // Always 200, even if a push failed: Sonarr/Radarr/Lidarr refuse to save a
+  // webhook whose test call errors, and they can't fix a push problem anyway.
+  const { sent } = await sendToUser(userId, content.title, content.body);
   res.json({ ok: true, sent });
 });

@@ -221,12 +221,21 @@ export default function NotificationsSettingsScreen() {
   const handleTest = async () => {
     setTesting(true);
     try {
-      await sendTest(activeProfileId);
-      alert('Sent', 'Test notification sent - it should arrive shortly.');
+      const { devices, sent, errors } = await sendTest(activeProfileId);
+      if (sent === devices) {
+        alert('Sent', 'Test notification sent - it should arrive shortly.');
+      } else if (sent > 0) {
+        alert('Partly sent', `Sent to ${sent} of your ${devices} devices.\n\n${errors.join('\n')}`);
+      } else {
+        alert('Test notification failed', errors.join('\n'));
+      }
     } catch (e) {
       alert('Failed to send test', e instanceof Error ? e.message : 'Unknown error');
     } finally {
       setTesting(false);
+      // A failed send can make the server drop this browser's expired
+      // subscription - show the Enable button again if it did.
+      setConnection(await getConnection());
     }
   };
 
