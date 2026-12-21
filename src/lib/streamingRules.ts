@@ -54,7 +54,10 @@ export const STORAGE_LABELS: Record<StorageMode, string> = {
 // profile (the user can still change it before adding). "Best" = the profile
 // whose best allowed quality ranks highest, ties broken by its cutoff (the
 // quality it settles on) - so a catch-all "Any" profile that merely *allows*
-// remux doesn't beat one that targets it. Full-disc BR-DISK and Raw-HD never
+// remux doesn't beat one that targets it - and then by how many qualities it
+// allows, so a profile that falls back to 1080p/720p when there's no 4K
+// release beats an otherwise identical 4K-only one (a 4K-only stream add
+// would never grab anything for a title with no 4K release). Full-disc BR-DISK and Raw-HD never
 // count: they don't play as normal files.
 
 const SOURCE_RANK: Record<string, number> = {
@@ -81,20 +84,24 @@ function qualitiesOf(item: ArrQualityProfileItem): ArrQuality[] {
   return item.quality ? [item.quality] : (item.items ?? []).flatMap(qualitiesOf);
 }
 
-function profileScore(profile: { cutoff?: number; items?: ArrQualityProfileItem[] }): [number, number] {
+function profileScore(profile: { cutoff?: number; items?: ArrQualityProfileItem[] }): [number, number, number] {
   const items = profile.items ?? [];
-  const best = Math.max(-1, ...items.filter((i) => i.allowed).flatMap(qualitiesOf).map(qualityScore));
+  const allowed = items.filter((i) => i.allowed).flatMap(qualitiesOf).filter((q) => qualityScore(q) >= 0);
+  const best = Math.max(-1, ...allowed.map(qualityScore));
   const cutoffItem = items.find((i) => (i.quality ? i.quality.id === profile.cutoff : i.id === profile.cutoff));
   const cutoff = cutoffItem ? Math.max(-1, ...qualitiesOf(cutoffItem).map(qualityScore)) : -1;
-  return [best, cutoff];
+  return [best, cutoff, allowed.length];
 }
 
 export function highestQualityProfileId(profiles: { id: number; cutoff?: number; items?: ArrQualityProfileItem[] }[]): number | undefined {
   let bestId: number | undefined;
-  let bestScore: [number, number] = [-2, -2];
+  let bestScore: [number, number, number] = [-2, -2, -1];
   for (const p of profiles) {
     const score = profileScore(p);
-    if (score[0] > bestScore[0] || (score[0] === bestScore[0] && score[1] > bestScore[1])) {
+    const better =
+      score[0] > bestScore[0] ||
+      (score[0] === bestScore[0] && (score[1] > bestScore[1] || (score[1] === bestScore[1] && score[2] > bestScore[2])));
+    if (better) {
       bestId = p.id;
       bestScore = score;
     }
