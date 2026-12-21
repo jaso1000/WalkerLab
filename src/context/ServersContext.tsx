@@ -26,7 +26,7 @@ interface ServersContextValue {
   refresh: () => Promise<void>;
 }
 
-const SERVICE_NAMES: ServiceName[] = ['sonarr', 'radarr', 'lidarr', 'sabnzbd', 'nzbget', 'tmdb', 'omdb', 'lastfm', 'overseerr', 'qbittorrent', 'transmission', 'tautulli', 'portainer'];
+const SERVICE_NAMES: ServiceName[] = ['sonarr', 'radarr', 'lidarr', 'sabnzbd', 'nzbget', 'tmdb', 'omdb', 'lastfm', 'overseerr', 'qbittorrent', 'transmission', 'tautulli', 'portainer', 'infinidysk'];
 
 const ServersContext = createContext<ServersContextValue | undefined>(undefined);
 

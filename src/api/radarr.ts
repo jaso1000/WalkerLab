@@ -3,7 +3,7 @@
 // `sonarr.ts`'s shape closely since the two `*arr` apps' APIs are near-
 // identical, just movie- vs series-shaped.
 import { arrFetch as arrFetchBase, ArrFetchOptions } from './arrFetch';
-import { ArrRelease, ServiceConfig } from './types';
+import { ArrQualityProfileItem, ArrRelease, ArrTag, ServiceConfig } from './types';
 
 // Shadows the shared `arrFetch` with this service's own literal name baked
 // in (needed for the web build's proxy routing, see arrFetch.ts) - every
@@ -51,6 +51,7 @@ export interface RadarrMovie {
   popularity?: number;
   qualityProfileId: number;
   rootFolderPath?: string;
+  path?: string;
   minimumAvailability?: string;
   studio?: string;
   originalLanguage?: { name: string };
@@ -68,7 +69,7 @@ export interface RadarrHistoryRecord {
   date: string;
   sourceTitle: string;
   quality?: { quality: { name: string } };
-  movie?: { title: string; images: RadarrImage[] };
+  movie?: { title: string; images: RadarrImage[]; path?: string };
   data?: { downloadClient?: string };
 }
 
@@ -171,6 +172,8 @@ export interface RadarrDiskSpace {
 export interface RadarrQualityProfile {
   id: number;
   name: string;
+  cutoff?: number;
+  items?: ArrQualityProfileItem[];
 }
 
 // See sonarr.ts's identical upsertWalkerLabWebhook for the full design
@@ -260,6 +263,7 @@ export const radarrApi = {
       minimumAvailability?: string;
       monitored?: boolean;
       searchOnAdd?: boolean;
+      tags?: number[];
     }
   ) =>
     arrFetch<RadarrMovie>(config, '/api/v3/movie', {
@@ -344,6 +348,8 @@ export const radarrApi = {
   ) => arrFetch(config, '/api/v3/command', { method: 'POST', body: { name: 'ManualImport', files } }),
 
   getRootFolders: (config: ServiceConfig) => arrFetch<RadarrRootFolder[]>(config, '/api/v3/rootfolder'),
+
+  getTags: (config: ServiceConfig) => arrFetch<ArrTag[]>(config, '/api/v3/tag'),
 
   // Raw disk capacity for the Server tab's "Free Space" stat - separate
   // endpoint from rootfolder, which doesn't carry totalSpace.

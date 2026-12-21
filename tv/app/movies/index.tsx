@@ -13,6 +13,7 @@ import { formatBytes, formatRelativeTime, historyEventLabel } from '../../../src
 import { colors } from '../../../src/theme/colors';
 import { ArrItem, ArrRow, ArrSection, ArrServer } from '../../components/ArrSection';
 import { Badge } from '../../components/Cards';
+import { isStreamedTitle } from '../../../src/lib/streamingRules';
 import { SortField } from '../../components/LibraryGrid';
 import { errText } from '../../components/ui';
 import { posterUrl } from '../../lib/images';
@@ -41,6 +42,7 @@ const profileName = (profiles: Profile[], id: number) => profiles.find((p) => p.
 
 const DOWNLOADED_BADGE: Badge = { icon: 'checkmark', color: colors.success };
 const MISSING_BADGE: Badge = { icon: 'time-outline', color: colors.accent };
+const STREAMING_BADGE: Badge = { icon: 'cloud', color: colors.info };
 
 /** The rating the phone's cards lead with: TMDB, else IMDb. */
 const rating = (m: RadarrMovie) => m.ratings?.tmdb?.value || m.ratings?.imdb?.value;
@@ -65,7 +67,7 @@ function toItem(m: RadarrMovie, profiles: Profile[]): MovieItem {
       studio: m.studio?.toLowerCase() ?? '',
     },
     poster: posterUrl(m.images),
-    badge: m.hasFile ? DOWNLOADED_BADGE : m.monitored ? MISSING_BADGE : undefined,
+    badge: m.hasFile ? (isStreamedTitle(m) ? STREAMING_BADGE : DOWNLOADED_BADGE) : m.monitored ? MISSING_BADGE : undefined,
     subtitle: (
       <>
         {r ? (
@@ -123,8 +125,8 @@ export default function TvMovies() {
         key: `u-${m.id}`,
         title: m.title,
         subtitle: `${r.label} · ${r.day.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' })}`,
-        meta: m.hasFile ? 'Downloaded' : m.monitored ? 'Monitored' : 'Unmonitored',
-        metaColor: m.hasFile ? colors.success : m.monitored ? tint : colors.textMuted,
+        meta: m.hasFile ? (isStreamedTitle(m) ? 'Streaming' : 'Downloaded') : m.monitored ? 'Monitored' : 'Unmonitored',
+        metaColor: m.hasFile ? (isStreamedTitle(m) ? colors.info : colors.success) : m.monitored ? tint : colors.textMuted,
         poster: posterUrl(m.images) ?? '',
         onPress: () => router.push(`/movies/${m.id}` as never),
       }));

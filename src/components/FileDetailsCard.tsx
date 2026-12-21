@@ -51,6 +51,7 @@ export function FileDetailsCard({
   deleting = false,
   tint = colors.accent,
   badgeTone = 'accent',
+  streamed = false,
 }: {
   fileName?: string;
   size: number;
@@ -63,6 +64,8 @@ export function FileDetailsCard({
   deleting?: boolean;
   tint?: string;
   badgeTone?: BadgeTone;
+  // A stand-in for a release streamed from Usenet (src/lib/streaming.ts) - nothing is stored on disk.
+  streamed?: boolean;
 }) {
   // Expansion state, delete handling, and the underlying data all live in
   // the caller - this component is purely a controlled presentational shell.
@@ -74,6 +77,7 @@ export function FileDetailsCard({
         </Text>
       ) : null}
       <TouchableOpacity style={styles.fileMetaRow} onPress={onToggleExpand}>
+        {streamed ? <Badge label="Streaming" tone="info" /> : null}
         <Badge label={formatBytes(size)} tone="success" />
         <Badge label={qualityName} tone={badgeTone} />
         {dateAdded ? <Text style={styles.fileDate}>{formatDate(dateAdded)}</Text> : null}

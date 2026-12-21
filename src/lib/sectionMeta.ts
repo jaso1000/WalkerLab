@@ -43,6 +43,7 @@ export const SECTION_META: Record<SectionId, SectionMeta> = {
   requests: { icon: 'list', tint: colors.overseerr, href: '/overseerr' },
   stats: { icon: 'stats-chart', tint: colors.tautulli, href: '/tautulli' },
   containers: { icon: 'cube', tint: colors.portainer, href: '/containers' },
+  infinidysk: { icon: 'infinite', tint: colors.infinidysk, href: '/infinidysk' },
   settings: { icon: 'settings-outline', href: '/settings' },
 };
 
@@ -63,5 +64,6 @@ export const SECTION_ORDER: SectionId[] = [
   'requests',
   'stats',
   'containers',
+  'infinidysk',
   'settings',
 ];

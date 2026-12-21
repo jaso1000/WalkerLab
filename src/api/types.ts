@@ -33,6 +33,32 @@ export interface ServiceConfig {
   profileId?: string;
 }
 
+// A Radarr/Sonarr tag (Settings > Tags). Only used for the `stream` tag that
+// routes a title to a streaming download client - see src/lib/streaming.ts.
+export interface ArrTag {
+  id: number;
+  label: string;
+}
+
+// The parts of a Radarr/Sonarr quality profile WalkerLab reads to rank
+// profiles (src/lib/streaming.ts's highestQualityProfileId). An item is one
+// quality, or a named group of them (`items` set, `quality` absent).
+export interface ArrQuality {
+  id: number;
+  name: string;
+  source?: string;
+  resolution?: number;
+  modifier?: string;
+}
+
+export interface ArrQualityProfileItem {
+  id?: number;
+  name?: string;
+  quality?: ArrQuality;
+  items?: ArrQualityProfileItem[];
+  allowed: boolean;
+}
+
 export type ServiceName =
   | 'sonarr'
   | 'radarr'
@@ -46,7 +72,8 @@ export type ServiceName =
   | 'qbittorrent'
   | 'transmission'
   | 'tautulli'
-  | 'portainer';
+  | 'portainer'
+  | 'infinidysk';
 
 // A single searchable release result from Sonarr/Radarr's interactive
 // release-search endpoint (what you see when manually searching for a

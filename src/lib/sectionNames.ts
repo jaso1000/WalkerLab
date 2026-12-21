@@ -19,6 +19,7 @@ export type SectionId =
   | 'requests'
   | 'stats'
   | 'containers'
+  | 'infinidysk'
   | 'settings';
 
 // Labels shown when a profile has no override for a given section.
@@ -43,6 +44,7 @@ export const DEFAULT_SECTION_NAMES: Record<SectionId, string> = {
   requests: 'Requests',
   stats: 'Stats',
   containers: 'Containers',
+  infinidysk: 'InfiniDysk',
   settings: 'Settings',
 };
 

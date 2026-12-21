@@ -18,6 +18,7 @@ import { radarrApi } from '../../../src/api/radarr';
 import { sabnzbdApi } from '../../../src/api/sabnzbd';
 import { sonarrApi } from '../../../src/api/sonarr';
 import { tautulliApi } from '../../../src/api/tautulli';
+import { infinidyskApi } from '../../../src/api/infinidysk';
 import { tmdbApi } from '../../../src/api/tmdb';
 import { transmissionApi } from '../../../src/api/transmission';
 import { ServiceConfig, ServiceName } from '../../../src/api/types';
@@ -46,6 +47,7 @@ const TEST_CONNECTION: Record<ServiceName, (config: ServiceConfig) => Promise<un
   transmission: transmissionApi.testConnection,
   tautulli: tautulliApi.testConnection,
   portainer: portainerApi.testConnection,
+  infinidysk: infinidyskApi.testConnection,
 };
 
 function normalize(config: ServiceConfig): ServiceConfig {

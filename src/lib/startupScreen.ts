@@ -27,6 +27,7 @@ const ROUTE_FOR: Record<StartupSectionId, string> = {
   requests: '/overseerr',
   stats: '/tautulli',
   containers: '/containers',
+  infinidysk: '/infinidysk',
 };
 
 // Guards against a stored value that no longer maps to a real section (e.g.

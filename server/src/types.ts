@@ -18,7 +18,8 @@ export type ServiceName =
   | 'qbittorrent'
   | 'transmission'
   | 'tautulli'
-  | 'portainer';
+  | 'portainer'
+  | 'infinidysk';
 
 export interface ServiceConfig {
   baseUrl: string;
@@ -41,6 +42,7 @@ export type SectionId =
   | 'requests'
   | 'stats'
   | 'containers'
+  | 'infinidysk'
   | 'settings';
 
 export type StartupSectionId = Exclude<SectionId, 'settings'>;
@@ -230,6 +232,7 @@ export const SERVICE_NAMES: ServiceName[] = [
   'transmission',
   'tautulli',
   'portainer',
+  'infinidysk',
 ];
 
 // Mirrors src/lib/profiles.ts's newProfileId() exactly - good enough for a

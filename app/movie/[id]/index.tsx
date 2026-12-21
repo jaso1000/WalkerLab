@@ -25,6 +25,7 @@ import { ReviewSources } from '../../../src/components/ReviewSources';
 import { StreamingProviders, streamingProviders } from '../../../src/components/StreamingProviders';
 import { TagList } from '../../../src/components/TagList';
 import { useServers } from '../../../src/context/ServersContext';
+import { isStreamedTitle, useArrTags } from '../../../src/lib/streaming';
 import { alert } from '../../../src/lib/alert';
 import { AVAILABILITY_OPTIONS } from '../../../src/lib/constants';
 import { deletedLibrary } from '../../../src/lib/deletedLibrary';
@@ -113,8 +114,11 @@ export default function MovieDetailScreen() {
   const config = servers.radarr;
   const tmdbConfig = servers.tmdb;
   const omdbConfig = servers.omdb;
+  // To mark a title tagged to stream (src/lib/streaming.ts).
+  const arrTags = useArrTags('movie', config);
 
   const [movie, setMovie] = useState<RadarrMovie | null>(null);
+  const streamed = isStreamedTitle(movie, arrTags);
   const [file, setFile] = useState<RadarrMovieFile | null>(null);
   const [profiles, setProfiles] = useState<RadarrQualityProfile[]>([]);
   const [credits, setCredits] = useState<TmdbCredits | null>(null);
@@ -392,7 +396,11 @@ export default function MovieDetailScreen() {
               )}
             </TouchableOpacity>
             <View style={styles.heroInfo}>
-              <Badge label={movie.hasFile ? 'Downloaded' : movie.status === 'inCinemas' ? 'In Theaters' : 'Missing'} tone={movie.hasFile ? 'success' : movie.status === 'inCinemas' ? 'accent' : 'danger'} />
+              {streamed ? (
+                <Badge label={movie.hasFile ? 'Streaming' : 'Streaming · Not found yet'} tone={movie.hasFile ? 'info' : 'danger'} />
+              ) : (
+                <Badge label={movie.hasFile ? 'Downloaded' : movie.status === 'inCinemas' ? 'In Theaters' : 'Missing'} tone={movie.hasFile ? 'success' : movie.status === 'inCinemas' ? 'accent' : 'danger'} />
+              )}
               <Text style={styles.title}>{movie.title}</Text>
               <Text style={styles.meta}>
                 {[movie.certification, movie.year, movie.runtime ? `${movie.runtime}m` : null].filter(Boolean).join(' · ')}
@@ -440,6 +448,7 @@ export default function MovieDetailScreen() {
             deleting={busy}
             tint={colors.accent}
             badgeTone="accent"
+            streamed={streamed}
           />
         ) : null}
 
@@ -480,6 +489,7 @@ export default function MovieDetailScreen() {
             value={availabilityLabel}
             onPress={() => setAvailabilityMenuOpen(true)}
           />
+          <InfoRow icon="cloud-outline" label="Storage" value={streamed ? 'Streaming from Usenet' : undefined} />
           <InfoRow icon="folder-outline" label="Root Path" value={movie.rootFolderPath} />
           <StreamingProviders
             providers={streamingProviders(watchProviders?.[region])}

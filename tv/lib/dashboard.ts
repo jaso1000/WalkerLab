@@ -9,6 +9,7 @@ import { sonarrApi, SonarrEpisode } from '../../src/api/sonarr';
 import { tautulliApi, TautulliSession } from '../../src/api/tautulli';
 import { ServiceConfig, ServiceName } from '../../src/api/types';
 import { posterUrl as smallPoster } from './images';
+import { isStreamedTitle } from '../../src/lib/streamingRules';
 
 type Servers = Partial<Record<ServiceName, ServiceConfig>>;
 
@@ -22,6 +23,8 @@ export interface PosterItem {
   when: number;
   allDay: boolean;
   hasFile: boolean;
+  /** Its files are a Usenet stream, not a download (src/lib/streamingRules.ts). */
+  streamed?: boolean;
   poster?: string;
   /** The detail page this card opens: /shows/<id> or /movies/<id>. */
   href?: string;
@@ -87,6 +90,7 @@ async function loadUpNext(config: ServiceConfig): Promise<PosterItem[]> {
         when,
         allDay: false,
         hasFile: ep.hasFile,
+        streamed: isStreamedTitle(ep.series),
         poster: smallPoster(ep.series?.images),
         href: `/shows/${ep.seriesId}`,
       },
@@ -129,6 +133,7 @@ async function loadUpcomingMovies(config: ServiceConfig): Promise<PosterItem[]> 
       when: best.when,
       allDay: true,
       hasFile: m.hasFile,
+      streamed: isStreamedTitle(m),
       poster: smallPoster(m.images),
       href: `/movies/${m.id}`,
     });
@@ -157,6 +162,7 @@ async function loadRecentlyAdded(servers: Servers): Promise<PosterItem[]> {
       when: new Date(r.date).getTime(),
       allDay: false,
       hasFile: true,
+      streamed: isStreamedTitle(r.series),
       poster: smallPoster(r.series.images),
       href: `/shows/${r.seriesId}`,
     });
@@ -174,6 +180,7 @@ async function loadRecentlyAdded(servers: Servers): Promise<PosterItem[]> {
       when: new Date(r.date).getTime(),
       allDay: false,
       hasFile: true,
+      streamed: isStreamedTitle(r.movie),
       poster: smallPoster(r.movie.images),
       href: `/movies/${r.movieId}`,
     });

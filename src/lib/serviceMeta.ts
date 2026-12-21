@@ -210,6 +210,19 @@ export const SERVICE_META: ServiceMeta[] = [
     sectionId: 'containers',
     supportsCertTrust: true,
   },
+  {
+    name: 'infinidysk',
+    label: 'InfiniDysk',
+    icon: 'infinite-outline',
+    tint: colors.infinidysk,
+    description:
+      'InfiniDysk streams Usenet releases on demand instead of downloading them - Radarr and Sonarr send it titles tagged "stream". This screen shows what\'s playing right now, recent streams, file health and your provider connections. Use its admin API key (from InfiniDysk\'s own settings), not the SABnzbd-style key Radarr and Sonarr use. Off by default - switch it on in the services list.',
+    requiresUrl: true,
+    placeholder: 'http://192.168.1.10:3000',
+    urlTemplate: 'http://[your-ip-address]:[infinidysk-port]',
+    urlExamples: ['http://192.168.1.10:3000 — another device on your network (default port 3000)', 'http://localhost:3000 — same device as this app'],
+    sectionId: 'infinidysk',
+  },
 ];
 
 // Whether a nav section should show at all, given which services are

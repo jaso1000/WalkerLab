@@ -77,6 +77,7 @@ proxyRouter.post('/:profileId/:service', async (req, res) => {
       case 'radarr':
       case 'lidarr':
       case 'overseerr':
+      case 'infinidysk': // its admin API takes the same X-Api-Key header as the *arrs
         result = await arrProxyRequest(config, body);
         break;
       case 'portainer':

@@ -6,6 +6,9 @@ import { ServiceName } from '../api/types';
 import { getServiceEnabledOverrides, setServiceEnabledOverrides } from '../lib/serviceEnabled';
 import { useProfiles } from './ProfilesContext';
 
+// Services that start switched off (see isEnabled below).
+const DEFAULT_OFF = new Set<ServiceName>(['infinidysk']);
+
 type Overrides = Partial<Record<ServiceName, boolean>>;
 
 interface ServiceEnabledContextValue {
@@ -51,8 +54,10 @@ export function ServiceEnabledProvider({ children }: { children: React.ReactNode
   }, [activeProfileId]);
 
   // Absent from `overrides` means enabled - only an explicit `false` counts
-  // as disabled, so existing profiles default to everything on.
-  const isEnabled = useCallback((name: ServiceName) => overrides[name] !== false, [overrides]);
+  // as disabled, so existing profiles default to everything on. The
+  // exception is DEFAULT_OFF: niche services most people don't run start
+  // hidden and need an explicit `true`.
+  const isEnabled = useCallback((name: ServiceName) => overrides[name] ?? !DEFAULT_OFF.has(name), [overrides]);
 
   // Enabling a service just clears its override (back to the "absent means
   // enabled" default) rather than storing an explicit `true`. Persists
@@ -63,8 +68,8 @@ export function ServiceEnabledProvider({ children }: { children: React.ReactNode
     (name: ServiceName, enabled: boolean) => {
       setOverrides((prev) => {
         const next = { ...prev };
-        if (enabled) delete next[name];
-        else next[name] = false;
+        if (enabled === !DEFAULT_OFF.has(name)) delete next[name];
+        else next[name] = enabled;
         setServiceEnabledOverrides(activeProfileId, next);
         return next;
       });

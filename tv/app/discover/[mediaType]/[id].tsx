@@ -11,6 +11,7 @@ import { sonarrApi, SonarrSeries } from '../../../../src/api/sonarr';
 import { extractCrewCredits, normalizeAggregateCredits, tmdbApi, tmdbImageUrl, TmdbMovie, TmdbMovieDetail, TmdbTv, TmdbTvDetail } from '../../../../src/api/tmdb';
 import { MediaKind } from '../../../../src/lib/discoverCategories';
 import { quickAddToLibrary } from '../../../../src/lib/quickAdd';
+import { askStorageMode } from '../../../../src/lib/streaming';
 import { getDefaultRegion } from '../../../../src/lib/preferences';
 import { streamingProviders } from '../../../../src/components/StreamingProviders';
 import { colors } from '../../../../src/theme/colors';
@@ -125,8 +126,10 @@ export default function TvDiscoverDetail() {
               preferredFocus
               onPress={async () => {
                 try {
-                  await quickAddToLibrary({ tmdb: servers.tmdb, radarr: servers.radarr, sonarr: servers.sonarr }, tmdbId, kind);
-                  notice.show(`Added to ${service} - searching for it now`);
+                  const mode = await askStorageMode(kind, kind === 'movie' ? servers.radarr : servers.sonarr);
+                  if (!mode) return;
+                  await quickAddToLibrary({ tmdb: servers.tmdb, radarr: servers.radarr, sonarr: servers.sonarr }, tmdbId, kind, mode);
+                  notice.show(`Added to ${service}${mode === 'stream' ? ' to stream' : ''} - searching for it now`);
                   setLibraryHref(await findInLibrary());
                 } catch (e) {
                   notice.show(errText(e), true);

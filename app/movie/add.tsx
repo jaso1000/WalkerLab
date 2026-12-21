@@ -20,6 +20,7 @@ import { useServers } from '../../src/context/ServersContext';
 import { alert } from '../../src/lib/alert';
 import { AVAILABILITY_OPTIONS } from '../../src/lib/constants';
 import { getLastQualityProfileId, setLastQualityProfileId } from '../../src/lib/preferences';
+import { addTarget, highestQualityProfileId, keepFolders, STORAGE_LABELS, StorageMode, useStorageChoice } from '../../src/lib/streaming';
 import { useTabBarClearance } from '../../src/lib/tabBarClearance';
 import { colors } from '../../src/theme/colors';
 
@@ -48,6 +49,16 @@ export default function AddMovieScreen() {
   const [searchOnAdd, setSearchOnAdd] = useState(true);
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState<{ title: string; options: ActionSheetOption[] } | null>(null);
+  // Keep/Stream - only offered when this server is set up to stream (src/lib/streaming.ts).
+  const storage = useStorageChoice('movie', config, rootFolders);
+  const target = addTarget(storage.mode, storage.setup, rootFolderPath);
+  // Stream defaults to the best quality profile (no disk cost); Keep goes back to the remembered one.
+  const chooseStorage = async (mode: StorageMode) => {
+    storage.setMode(mode);
+    const pick = mode === 'stream' ? highestQualityProfileId(profiles) : await getLastQualityProfileId('radarr');
+    const id = profiles.find((p) => p.id === pick)?.id ?? profiles[0]?.id;
+    if (id !== undefined) setQualityProfileId(id);
+  };
 
   // Loads Radarr's profile/root-folder options once, defaulting the quality
   // profile to whatever was last used for a Radarr add (falling back to the
@@ -63,7 +74,7 @@ export default function AddMovieScreen() {
       });
       radarrApi.getRootFolders(config).then((list) => {
         setRootFolders(list);
-        setRootFolderPath((prev) => prev ?? list[0]?.path ?? null);
+        setRootFolderPath((prev) => prev ?? keepFolders(list)[0]?.path ?? null);
       });
     }, [config])
   );
@@ -113,19 +124,20 @@ export default function AddMovieScreen() {
   // the chosen quality profile for next time, and returns to the previous
   // screen on success.
   const submit = async () => {
-    if (!config || !selected || !qualityProfileId || !rootFolderPath) return;
+    if (!config || !selected || !qualityProfileId || !target.rootFolderPath) return;
     setAdding(true);
     try {
       const added = await radarrApi.addMovie(config, {
         title: selected.title,
         tmdbId: selected.tmdbId,
         qualityProfileId,
-        rootFolderPath,
+        rootFolderPath: target.rootFolderPath!,
+        tags: target.tags,
         minimumAvailability,
         monitored,
         searchOnAdd,
       });
-      await setLastQualityProfileId('radarr', qualityProfileId);
+      if (storage.mode === 'keep') await setLastQualityProfileId('radarr', qualityProfileId);
       router.replace(`/movie/${added.id}`);
     } catch (e) {
       alert('Failed to add', e instanceof Error ? e.message : 'Unknown error');
@@ -177,16 +189,30 @@ export default function AddMovieScreen() {
                 })
               }
             />
-            <SelectRow
-              label="Root Folder"
-              value={rootFolderPath ?? 'Select'}
-              onPress={() =>
-                setMenu({
-                  title: 'Root Folder',
-                  options: rootFolders.map((f) => ({ label: f.path, onPress: () => setRootFolderPath(f.path) })),
-                })
-              }
-            />
+            {storage.setup ? (
+              <SelectRow
+                label="Storage"
+                value={STORAGE_LABELS[storage.mode]}
+                onPress={() =>
+                  setMenu({
+                    title: 'Storage',
+                    options: (['keep', 'stream'] as StorageMode[]).map((m) => ({ label: STORAGE_LABELS[m], onPress: () => chooseStorage(m) })),
+                  })
+                }
+              />
+            ) : null}
+            {storage.mode === 'keep' ? (
+              <SelectRow
+                label="Root Folder"
+                value={rootFolderPath ?? 'Select'}
+                onPress={() =>
+                  setMenu({
+                    title: 'Root Folder',
+                    options: keepFolders(rootFolders).map((f) => ({ label: f.path, onPress: () => setRootFolderPath(f.path) })),
+                  })
+                }
+              />
+            ) : null}
             <SelectRow
               label="Minimum Availability"
               value={AVAILABILITY_OPTIONS.find((o) => o.value === minimumAvailability)?.label ?? 'Released'}
@@ -205,9 +231,9 @@ export default function AddMovieScreen() {
           </View>
 
           <TouchableOpacity
-            style={[styles.addButton, (adding || !qualityProfileId || !rootFolderPath) && styles.addButtonDisabled]}
+            style={[styles.addButton, (adding || !qualityProfileId || !target.rootFolderPath) && styles.addButtonDisabled]}
             onPress={submit}
-            disabled={adding || !qualityProfileId || !rootFolderPath}
+            disabled={adding || !qualityProfileId || !target.rootFolderPath}
           >
             <Text style={styles.addButtonText}>{adding ? 'Adding…' : 'Add Movie'}</Text>
           </TouchableOpacity>

@@ -12,12 +12,13 @@ import { FocusCard } from '../../components/FocusCard';
 import { fileDetailsText } from '../../lib/fileDetails';
 import { backdropUrl, logoUrl } from '../../lib/images';
 import { useEnabledServers } from '../../lib/useEnabledServers';
+import { isStreamedTitle, useArrTags } from '../../../src/lib/streaming';
 import { TV_LIST } from '../../components/ui';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
 
-function episodeState(ep: SonarrEpisode): { label: string; color: string } {
-  if (ep.hasFile) return { label: 'Downloaded', color: colors.success };
+function episodeState(ep: SonarrEpisode, streamed = false): { label: string; color: string } {
+  if (ep.hasFile) return streamed ? { label: 'Streaming', color: colors.info } : { label: 'Downloaded', color: colors.success };
   if (!ep.airDateUtc || new Date(ep.airDateUtc).getTime() > Date.now()) return { label: 'Unaired', color: colors.textMuted };
   if (!ep.monitored) return { label: 'Not monitored', color: colors.textMuted };
   return { label: 'Missing', color: colors.accent };
@@ -31,7 +32,9 @@ export default function TvShowDetail() {
   const seriesId = Number(id);
   const { servers, ready } = useEnabledServers();
   const config = servers.sonarr;
+  const arrTags = useArrTags('tv', config);
   const [series, setSeries] = useState<SonarrSeries | null>(null);
+  const streamed = isStreamedTitle(series, arrTags);
   const [episodes, setEpisodes] = useState<SonarrEpisode[]>([]);
   const [season, setSeason] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -134,7 +137,7 @@ export default function TvShowDetail() {
 
   const episodeMenu = (ep: SonarrEpisode) => {
     const name = `S${ep.seasonNumber} E${ep.episodeNumber} · ${ep.title}`;
-    alert(name, `${airDate(ep)} · ${episodeState(ep).label}`, [
+    alert(name, `${airDate(ep)} · ${episodeState(ep, streamed).label}`, [
       { text: 'Automatic search', onPress: () => sonarrApi.searchEpisodeRelease(config!, [ep.id]).then(() => notice.show(`Searching for ${name}…`)).catch(fail) },
       { text: 'Interactive search', onPress: () => router.push(`/releases?service=sonarr&seriesId=${series.id}&episodeId=${ep.id}&title=${encodeURIComponent(`${series.title} · ${name}`)}` as never) },
       { text: ep.monitored ? 'Unmonitor' : 'Monitor', onPress: () => sonarrApi.updateEpisodesMonitored(config!, [ep.id], !ep.monitored).then(refresh).catch(fail) },
@@ -199,6 +202,7 @@ export default function TvShowDetail() {
             statusLabel,
             st && `${st.episodeFileCount}/${st.episodeCount} episodes`,
             series.ratings?.value ? `★ ${series.ratings.value.toFixed(1)}` : undefined,
+            streamed ? 'Streaming' : undefined,
           ]}
           genres={series.genres}
           overview={series.overview}
@@ -262,7 +266,7 @@ export default function TvShowDetail() {
 
         <View style={styles.episodes}>
           {seasonEpisodes.map((ep) => {
-            const state = episodeState(ep);
+            const state = episodeState(ep, streamed);
             return (
               <FocusCard
                 key={ep.id}

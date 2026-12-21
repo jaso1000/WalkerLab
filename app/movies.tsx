@@ -29,6 +29,7 @@ import {
 } from '../src/api/radarr';
 import { ActionSheet, ActionSheetOption } from '../src/components/ActionSheet';
 import { Badge } from '../src/components/Badge';
+import { isStreamedTitle } from '../src/lib/streamingRules';
 import { RatingBadges } from '../src/components/RatingBadges';
 import { NotConfigured } from '../src/components/NotConfigured';
 import { ServerPanel } from '../src/components/ServerPanel';
@@ -88,7 +89,7 @@ type SortKey = (typeof SORT_FIELDS)[number]['key'];
 // Theaters" for a movie currently released theatrically but not downloaded,
 // falling back to the raw Radarr status otherwise.
 function movieBadge(item: RadarrMovie) {
-  if (item.hasFile) return <Badge label="Downloaded" tone="success" />;
+  if (item.hasFile) return isStreamedTitle(item) ? <Badge label="Streaming" tone="info" /> : <Badge label="Downloaded" tone="success" />;
   if (item.status === 'inCinemas') return <Badge label="In Theaters" tone="accent" />;
   return <Badge label={titleCase(item.status) || 'Missing'} tone="danger" />;
 }
@@ -177,7 +178,7 @@ const UpcomingRow = memo(function UpcomingRow({ item }: { item: RadarrMovie }) {
           {item.title}
         </Text>
         <Text style={styles.historySubtitle}>{nearestUpcomingLabel(item)}</Text>
-        {item.hasFile ? <Badge label="Downloaded" tone="success" /> : null}
+        {item.hasFile ? isStreamedTitle(item) ? <Badge label="Streaming" tone="info" /> : <Badge label="Downloaded" tone="success" /> : null}
       </View>
     </Pressable>
   );

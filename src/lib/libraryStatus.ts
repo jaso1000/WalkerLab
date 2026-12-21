@@ -6,6 +6,9 @@ import { DiscoverCardBadge } from '../components/DiscoverRow';
 import { colors } from '../theme/colors';
 import { deletedLibrary } from './deletedLibrary';
 import { getCachedTmdbIds, mergeCachedTmdbIds } from './seriesTmdbCache';
+import { isStreamedTitle } from './streamingRules';
+
+const STREAMING_BADGE: DiscoverCardBadge = { icon: 'cloud', color: colors.info };
 
 // A one-time-per-screen-focus snapshot of "what's already in the library or
 // was previously deleted", keyed by tmdbId so Discover's poster badges can
@@ -101,18 +104,20 @@ export async function buildLibraryIndex(opts: {
   return { movieByTmdbId, seriesByTmdbId, deletedMovieIds, deletedSeriesTmdbIds };
 }
 
-// Badge for a title that's in the library: a green check once it's downloaded, an amber clock while
-// it's still waiting. Used directly by the Recently Added rows (their items come straight from
+// Badge for a title that's in the library: a green check once it's downloaded (a blue cloud instead
+// when it's streamed - see src/lib/streamingRules.ts), an amber clock while it's still waiting. Used directly by the Recently Added rows (their items come straight from
 // Radarr/Sonarr, so there's nothing to look up) and via badgeForMovie/badgeForSeries for TMDB cards.
 export function movieLibraryBadge(movie: RadarrMovie): DiscoverCardBadge {
-  return movie.hasFile ? { icon: 'checkmark', color: colors.success } : { icon: 'time-outline', color: colors.accent };
+  if (!movie.hasFile) return { icon: 'time-outline', color: colors.accent };
+  return isStreamedTitle(movie) ? STREAMING_BADGE : { icon: 'checkmark', color: colors.success };
 }
 
 // For TV, "downloaded" means every known episode has a file, not just "any file exists".
 export function seriesLibraryBadge(series: SonarrSeries): DiscoverCardBadge {
   const stats = series.statistics;
   const complete = !!stats && stats.episodeCount > 0 && stats.episodeFileCount >= stats.episodeCount;
-  return complete ? { icon: 'checkmark', color: colors.success } : { icon: 'time-outline', color: colors.accent };
+  if (!complete) return { icon: 'time-outline', color: colors.accent };
+  return isStreamedTitle(series) ? STREAMING_BADGE : { icon: 'checkmark', color: colors.success };
 }
 
 // Status badge for a Discover movie card (TMDB result): the library badge above if it's in Radarr, a

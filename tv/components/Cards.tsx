@@ -97,6 +97,7 @@ export function PosterTile({
 }
 
 export const DOWNLOADED_BADGE: Badge = { icon: 'checkmark', color: colors.success };
+export const STREAMING_BADGE: Badge = { icon: 'cloud', color: colors.info };
 
 /** A Home dashboard poster: when it airs or arrived, and the episode or release type. */
 export function PosterCard({ item, past, preferredFocus }: { item: PosterItem; past?: boolean; preferredFocus?: boolean }) {
@@ -105,7 +106,7 @@ export function PosterCard({ item, past, preferredFocus }: { item: PosterItem; p
       title={item.title}
       poster={item.poster}
       recyclingKey={item.key}
-      badge={item.hasFile && !past ? DOWNLOADED_BADGE : undefined}
+      badge={item.hasFile && !past ? (item.streamed ? STREAMING_BADGE : DOWNLOADED_BADGE) : undefined}
       subtitle={
         <>
           <Text style={styles.cardWhen}>{whenLabel(item, past)}</Text>

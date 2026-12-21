@@ -3,7 +3,7 @@
 // `radarr.ts`'s shape closely (same underlying `*arr` API family), with the
 // extra season/episode granularity TV needs that movies don't.
 import { arrFetch as arrFetchBase, ArrFetchOptions } from './arrFetch';
-import { ArrRelease, ServiceConfig } from './types';
+import { ArrQualityProfileItem, ArrRelease, ArrTag, ServiceConfig } from './types';
 
 // Shadows the shared `arrFetch` with this service's own literal name baked
 // in (needed for the web build's proxy routing, see arrFetch.ts) - every
@@ -57,6 +57,8 @@ export interface SonarrSeries {
   seasons?: SonarrSeason[];
   qualityProfileId: number;
   rootFolderPath?: string;
+  path?: string;
+  tags?: number[];
   statistics?: {
     episodeFileCount: number;
     episodeCount: number;
@@ -77,7 +79,7 @@ export interface SonarrEpisode {
   hasFile: boolean;
   episodeFileId: number;
   monitored: boolean;
-  series?: { title: string; images: SonarrImage[] };
+  series?: { title: string; images: SonarrImage[]; path?: string };
 }
 
 // Technical media details for a downloaded episode file, shown on the file-
@@ -101,6 +103,7 @@ export interface SonarrMediaInfo {
 export interface SonarrEpisodeFile {
   id: number;
   relativePath?: string;
+  path?: string;
   size: number;
   dateAdded?: string;
   quality: { quality: { name: string } };
@@ -119,7 +122,7 @@ export interface SonarrHistoryRecord {
   date: string;
   sourceTitle: string;
   quality?: { quality: { name: string } };
-  series?: { title: string; images: SonarrImage[] };
+  series?: { title: string; images: SonarrImage[]; path?: string };
   episode?: { seasonNumber: number; episodeNumber: number; title: string };
   data?: { downloadClient?: string };
 }
@@ -200,6 +203,8 @@ export interface SonarrDiskSpace {
 export interface SonarrQualityProfile {
   id: number;
   name: string;
+  cutoff?: number;
+  items?: ArrQualityProfileItem[];
 }
 
 // Creates or updates a "WalkerLab" Webhook connection under Sonarr's own
@@ -306,6 +311,7 @@ export const sonarrApi = {
       monitored?: boolean;
       searchOnAdd?: boolean;
       monitorOption?: string;
+      tags?: number[];
     }
   ) =>
     arrFetch<SonarrSeries>(config, '/api/v3/series', {
@@ -419,6 +425,8 @@ export const sonarrApi = {
   ) => arrFetch(config, '/api/v3/command', { method: 'POST', body: { name: 'ManualImport', files } }),
 
   getRootFolders: (config: ServiceConfig) => arrFetch<SonarrRootFolder[]>(config, '/api/v3/rootfolder'),
+
+  getTags: (config: ServiceConfig) => arrFetch<ArrTag[]>(config, '/api/v3/tag'),
 
   // Raw disk capacity for the Server tab's "Free Space" stat - separate
   // endpoint from rootfolder, which doesn't carry totalSpace.

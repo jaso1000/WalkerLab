@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { sonarrApi, SonarrEpisode, SonarrEpisodeFile } from '../../../../src/api/sonarr';
 import { FileDetailsCard } from '../../../../src/components/FileDetailsCard';
+import { isStreamingFolder } from '../../../../src/lib/streamingRules';
 import { useServers } from '../../../../src/context/ServersContext';
 import { alert } from '../../../../src/lib/alert';
 import { formatBytes, formatDate } from '../../../../src/lib/format';
@@ -319,6 +320,7 @@ export default function SeasonEpisodesScreen() {
                         deleting={busy}
                         tint={colors.sonarr}
                         badgeTone="sonarr"
+                        streamed={!!file.path && isStreamingFolder(file.path)}
                       />
                     ) : null}
                   </>

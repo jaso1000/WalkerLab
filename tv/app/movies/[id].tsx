@@ -12,6 +12,7 @@ import { ActionButton, ButtonRow, Backdrop, detailStyles, OpenInButtons, TitleBl
 import { fileDetailsText } from '../../lib/fileDetails';
 import { backdropUrl, logoUrl } from '../../lib/images';
 import { useEnabledServers } from '../../lib/useEnabledServers';
+import { isStreamedTitle, useArrTags } from '../../../src/lib/streaming';
 import { TV_LIST } from '../../components/ui';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
@@ -36,6 +37,7 @@ export default function TvMovieDetail() {
   const movieId = Number(id);
   const { servers, ready } = useEnabledServers();
   const config = servers.radarr;
+  const arrTags = useArrTags('movie', config);
   const [movie, setMovie] = useState<MovieWithFile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const notice = useNotice();
@@ -124,6 +126,7 @@ export default function TvMovieDetail() {
             movie.studio,
             tmdb ? `★ ${tmdb.toFixed(1)}` : undefined,
             imdb ? `IMDb ${imdb.toFixed(1)}` : undefined,
+            isStreamedTitle(movie, arrTags) ? 'Streaming' : undefined,
           ]}
           genres={movie.genres}
           overview={movie.overview}

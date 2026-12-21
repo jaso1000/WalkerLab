@@ -31,6 +31,7 @@ import { ReviewSources } from '../../../src/components/ReviewSources';
 import { StreamingProviders, streamingProviders } from '../../../src/components/StreamingProviders';
 import { TagList } from '../../../src/components/TagList';
 import { useServers } from '../../../src/context/ServersContext';
+import { isStreamedTitle, useArrTags } from '../../../src/lib/streaming';
 import { alert } from '../../../src/lib/alert';
 import { deletedLibrary } from '../../../src/lib/deletedLibrary';
 import { formatBytes, formatDate, seriesStatusTone, titleCase } from '../../../src/lib/format';
@@ -71,6 +72,8 @@ export default function SeriesDetailScreen() {
   const seriesId = Number(id);
   const { servers } = useServers();
   const config = servers.sonarr;
+  // To mark a show tagged to stream (src/lib/streaming.ts).
+  const arrTags = useArrTags('tv', config);
   const tmdbConfig = servers.tmdb;
   const omdbConfig = servers.omdb;
 
@@ -452,6 +455,7 @@ export default function SeriesDetailScreen() {
               <View style={styles.statusRow}>
                 <Text style={styles.meta}>{[series.year, series.network].filter(Boolean).join(' · ')}</Text>
                 {series.status ? <Badge label={titleCase(series.status)} tone={seriesStatusTone(series.status)} /> : null}
+                {isStreamedTitle(series, arrTags) ? <Badge label="Streaming" tone="info" /> : null}
               </View>
               {/* A bare "Upcoming"/"Continuing" badge doesn't say *when*, which
                   testers flagged as the obvious follow-up question. Sonarr's
@@ -556,6 +560,7 @@ export default function SeriesDetailScreen() {
           <InfoRow icon="flag-outline" label="Production Country" value={productionCountry} />
           <InfoRow icon="calendar-outline" label="Added" value={formatDate(series.added) ?? undefined} />
           <InfoRow icon="albums-outline" label="Series Type" value={series.seriesType ? titleCase(series.seriesType) : undefined} />
+          <InfoRow icon="cloud-outline" label="Storage" value={isStreamedTitle(series, arrTags) ? 'Streaming from Usenet' : undefined} />
           <InfoRow icon="folder-outline" label="Root Path" value={series.rootFolderPath} />
           <StreamingProviders
             providers={streamingProviders(watchProviders?.[region])}

@@ -54,6 +54,7 @@ import {
   toMixedLocalCardItems,
 } from '../src/lib/discoverRows';
 import { quickAddToLibrary } from '../src/lib/quickAdd';
+import { loadStreamSetup, StorageMode } from '../src/lib/streaming';
 import { useContentWidth } from '../src/lib/responsive';
 import { useTabBarClearance } from '../src/lib/tabBarClearance';
 import { HeaderTitle } from '../src/components/HeaderTitle';
@@ -429,11 +430,28 @@ export default function DiscoverScreen() {
   // remembered one) and first root folder, without opening the full
   // config picker - a deliberately fast path for a "just add it" flow.
   // Open the full detail page instead if a specific profile/folder matters.
+  // When the server is set up to stream (src/lib/streaming.ts) it first asks
+  // Keep or Stream; otherwise it adds straight away, as it always has.
   const quickAdd = async (result: TmdbSearchResult) => {
+    const kind = result.media_type === 'movie' ? 'movie' : 'tv';
+    const arrConfig = kind === 'movie' ? radarrConfig : sonarrConfig;
+    const setup = arrConfig ? await loadStreamSetup(kind, arrConfig) : null;
+    if (!setup) {
+      runQuickAdd(result, 'keep');
+      return;
+    }
+    alert('Add to library', 'Keep a downloaded copy, or stream it from Usenet?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Keep', onPress: () => runQuickAdd(result, 'keep') },
+      { text: 'Stream', onPress: () => runQuickAdd(result, 'stream') },
+    ]);
+  };
+
+  const runQuickAdd = async (result: TmdbSearchResult, mode: StorageMode) => {
     const key = `${result.media_type}:${result.id}`;
     setQuickAddBusy((prev) => new Set(prev).add(key));
     try {
-      await quickAddToLibrary({ tmdb: config, radarr: radarrConfig, sonarr: sonarrConfig }, result.id, result.media_type === 'movie' ? 'movie' : 'tv');
+      await quickAddToLibrary({ tmdb: config, radarr: radarrConfig, sonarr: sonarrConfig }, result.id, result.media_type === 'movie' ? 'movie' : 'tv', mode);
       loadLibrary();
     } catch (e) {
       alert('Failed to add', e instanceof Error ? e.message : 'Unknown error');

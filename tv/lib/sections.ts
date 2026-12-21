@@ -26,6 +26,7 @@ export const TV_HREF: Record<SectionId, string> = {
   requests: '/requests',
   stats: '/stats',
   containers: '/containers',
+  infinidysk: '/infinidysk',
   settings: '/settings',
 };
 

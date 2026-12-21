@@ -1,4 +1,5 @@
-// "Add with options" on the TV (the phone's Discover add form): quality profile (last used first),
+// "Add with options" on the TV (the phone's Discover add form): Keep or Stream (when the server is set
+// up to stream - src/lib/streaming.ts), quality profile (last used first; the best one for Stream),
 // root folder, and for a movie its minimum availability and monitored state, for a show which
 // episodes to monitor; then search on add. Each option is a button that opens a picker. On success
 // it opens the new library page in place of this one, as the phone does.
@@ -8,19 +9,16 @@ import { ScrollView, Text, View } from 'react-native';
 import { radarrApi, RadarrMovie } from '../../../src/api/radarr';
 import { sonarrApi, SonarrSeries } from '../../../src/api/sonarr';
 import { tmdbApi } from '../../../src/api/tmdb';
+import { ArrQualityProfileItem } from '../../../src/api/types';
 import { alert } from '../../../src/lib/alert';
 import { AVAILABILITY_OPTIONS, SONARR_MONITOR_OPTIONS, SonarrMonitorOption } from '../../../src/lib/constants';
 import { deletedLibrary } from '../../../src/lib/deletedLibrary';
 import { getLastQualityProfileId, setLastQualityProfileId } from '../../../src/lib/preferences';
+import { addTarget, highestQualityProfileId, keepFolders, STORAGE_LABELS, StorageMode, useStorageChoice } from '../../../src/lib/streaming';
 import { colors } from '../../../src/theme/colors';
 import { ActionButton } from '../../components/Detail';
 import { errText, Loading, Message, ScreenHeader, SIDE, TV_LIST } from '../../components/ui';
 import { useEnabledServers } from '../../lib/useEnabledServers';
-
-interface Option {
-  id: number | string;
-  name: string;
-}
 
 export default function TvDiscoverAdd() {
   const { mediaType, id, title } = useLocalSearchParams<{ mediaType: string; id: string; title?: string }>();
@@ -33,7 +31,7 @@ export default function TvDiscoverAdd() {
 
   const [lookup, setLookup] = useState<RadarrMovie | SonarrSeries | null>(null);
   const [tvdbId, setTvdbId] = useState<number | null>(null);
-  const [profiles, setProfiles] = useState<Option[]>([]);
+  const [profiles, setProfiles] = useState<{ id: number; name: string; cutoff?: number; items?: ArrQualityProfileItem[] }[]>([]);
   const [folders, setFolders] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [qualityProfileId, setQualityProfileId] = useState<number | null>(null);
@@ -42,6 +40,8 @@ export default function TvDiscoverAdd() {
   const [monitored, setMonitored] = useState(true);
   const [monitor, setMonitor] = useState<SonarrMonitorOption>('all');
   const [searchOnAdd, setSearchOnAdd] = useState(true);
+  const storage = useStorageChoice(isMovie ? 'movie' : 'tv', config, folders.map((path) => ({ path })));
+  const target = addTarget(storage.mode, storage.setup, rootFolderPath);
 
   useEffect(() => {
     if (!config) return;
@@ -66,7 +66,7 @@ export default function TvDiscoverAdd() {
         setProfiles(p);
         setFolders(f.map((x) => x.path));
         setQualityProfileId(p.find((x) => x.id === remembered)?.id ?? p[0]?.id ?? null);
-        setRootFolderPath(f[0]?.path ?? null);
+        setRootFolderPath(keepFolders(f)[0]?.path ?? null);
       } catch (e) {
         setError(errText(e));
       }
@@ -80,7 +80,16 @@ export default function TvDiscoverAdd() {
   const pick = <T,>(heading: string, options: T[], label: (o: T) => string, set: (o: T) => void) =>
     alert(heading, undefined, [...options.map((o) => ({ text: label(o), onPress: () => set(o) })), { text: 'Cancel', style: 'cancel' as const }]);
 
+  // Stream defaults to the best quality profile (no disk cost); Keep goes back to the remembered one.
+  const chooseStorage = async (mode: StorageMode) => {
+    storage.setMode(mode);
+    const pick = mode === 'stream' ? highestQualityProfileId(profiles) : await getLastQualityProfileId(isMovie ? 'radarr' : 'sonarr');
+    const best = profiles.find((p) => p.id === pick)?.id ?? profiles[0]?.id;
+    if (best !== undefined) setQualityProfileId(Number(best));
+  };
+
   const add = async () => {
+    const rootFolderPath = target.rootFolderPath;
     if (!qualityProfileId || !rootFolderPath) return alert('Missing options', 'Choose a quality profile and root folder.');
     try {
       if (isMovie) {
@@ -92,15 +101,16 @@ export default function TvDiscoverAdd() {
           minimumAvailability: availability,
           monitored,
           searchOnAdd,
+          tags: target.tags,
         });
         await deletedLibrary.unmarkMovieDeleted(tmdbId);
-        await setLastQualityProfileId('radarr', qualityProfileId);
+        if (storage.mode === 'keep') await setLastQualityProfileId('radarr', qualityProfileId);
         router.replace(`/movies/${added.id}` as never);
       } else {
-        const added = await sonarrApi.addSeries(config!, { title: lookup.title, tvdbId: tvdbId!, qualityProfileId, rootFolderPath, monitorOption: monitor, searchOnAdd });
+        const added = await sonarrApi.addSeries(config!, { title: lookup.title, tvdbId: tvdbId!, qualityProfileId, rootFolderPath, monitorOption: monitor, searchOnAdd, tags: target.tags });
         await deletedLibrary.unmarkSeriesDeleted(tvdbId!);
         await deletedLibrary.unmarkSeriesDeletedByTmdbId(tmdbId);
-        await setLastQualityProfileId('sonarr', qualityProfileId);
+        if (storage.mode === 'keep') await setLastQualityProfileId('sonarr', qualityProfileId);
         router.replace(`/shows/${added.id}` as never);
       }
     } catch (e) {
@@ -122,7 +132,22 @@ export default function TvDiscoverAdd() {
             preferredFocus
             onPress={() => pick('Quality Profile', profiles, (p) => p.name, (p) => setQualityProfileId(Number(p.id)))}
           />
-          <ActionButton icon="folder-outline" label={rootFolderPath ?? 'Root folder'} tint={tint} onPress={() => pick('Root Folder', folders, (f) => f, setRootFolderPath)} />
+          {storage.setup ? (
+            <ActionButton
+              icon={storage.mode === 'stream' ? 'cloud-outline' : 'download-outline'}
+              label={STORAGE_LABELS[storage.mode]}
+              tint={tint}
+              onPress={() => pick('Storage', ['keep', 'stream'] as StorageMode[], (m) => STORAGE_LABELS[m], chooseStorage)}
+            />
+          ) : null}
+          {storage.mode === 'keep' ? (
+            <ActionButton
+              icon="folder-outline"
+              label={rootFolderPath ?? 'Root folder'}
+              tint={tint}
+              onPress={() => pick('Root Folder', keepFolders(folders.map((path) => ({ path }))).map((f) => f.path), (f) => f, setRootFolderPath)}
+            />
+          ) : null}
           {isMovie ? (
             <>
               <ActionButton

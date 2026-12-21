@@ -36,6 +36,7 @@ import { AVAILABILITY_OPTIONS, SONARR_MONITOR_OPTIONS, SonarrMonitorOption } fro
 import { deletedLibrary } from '../../../src/lib/deletedLibrary';
 import { formatDate } from '../../../src/lib/format';
 import { FALLBACK_WATCH_REGION, getDefaultRegion, getLastQualityProfileId, setLastQualityProfileId } from '../../../src/lib/preferences';
+import { addTarget, highestQualityProfileId, keepFolders, STORAGE_LABELS, StorageMode, useStorageChoice } from '../../../src/lib/streaming';
 import { useTabBarClearance } from '../../../src/lib/tabBarClearance';
 import { colors } from '../../../src/theme/colors';
 
@@ -92,6 +93,17 @@ export default function DiscoverDetailScreen() {
   const [searchOnAdd, setSearchOnAdd] = useState(true);
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState<{ title: string; options: ActionSheetOption[] } | null>(null);
+  // Keep/Stream - only offered when this Radarr/Sonarr is set up to stream (src/lib/streaming.ts).
+  const storage = useStorageChoice(mediaType === 'movie' ? 'movie' : 'tv', mediaType === 'movie' ? radarrConfig : sonarrConfig, rootFolders);
+  const target = addTarget(storage.mode, storage.setup, rootFolderPath);
+  // Stream defaults to the best quality profile (no disk cost); Keep goes back to the remembered one.
+  const chooseStorage = async (mode: StorageMode) => {
+    storage.setMode(mode);
+    const service = mediaType === 'movie' ? 'radarr' : 'sonarr';
+    const pick = mode === 'stream' ? highestQualityProfileId(profiles) : await getLastQualityProfileId(service);
+    const id = profiles.find((p) => p.id === pick)?.id ?? profiles[0]?.id;
+    if (id !== undefined) setQualityProfileId(id);
+  };
 
   // Loads the TMDB detail payload (movie or TV depending on `mediaType`)
   // plus its "More Like This" recommendations, independently - a
@@ -153,7 +165,7 @@ export default function DiscoverDetailScreen() {
         });
         radarrApi.getRootFolders(radarrConfig).then((list) => {
           setRootFolders(list);
-          setRootFolderPath((prev) => prev ?? list[0]?.path ?? null);
+          setRootFolderPath((prev) => prev ?? keepFolders(list)[0]?.path ?? null);
         });
       } else {
         if (!tmdbConfig || !sonarrConfig || !tmdbId) return;
@@ -176,7 +188,7 @@ export default function DiscoverDetailScreen() {
         });
         sonarrApi.getRootFolders(sonarrConfig).then((list) => {
           setRootFolders(list);
-          setRootFolderPath((prev) => prev ?? list[0]?.path ?? null);
+          setRootFolderPath((prev) => prev ?? keepFolders(list)[0]?.path ?? null);
         });
       }
     }, [mediaType, tmdbId, radarrConfig, sonarrConfig, tmdbConfig])
@@ -203,31 +215,33 @@ export default function DiscoverDetailScreen() {
   const submit = async () => {
     setAdding(true);
     try {
-      if (mediaType === 'movie' && radarrConfig && lookupMovie && qualityProfileId && rootFolderPath) {
+      if (mediaType === 'movie' && radarrConfig && lookupMovie && qualityProfileId && target.rootFolderPath) {
         const added = await radarrApi.addMovie(radarrConfig, {
           title: lookupMovie.title,
           tmdbId: lookupMovie.tmdbId,
           qualityProfileId,
-          rootFolderPath,
+          rootFolderPath: target.rootFolderPath,
+          tags: target.tags,
           minimumAvailability,
           monitored,
           searchOnAdd,
         });
         await deletedLibrary.unmarkMovieDeleted(lookupMovie.tmdbId);
-        await setLastQualityProfileId('radarr', qualityProfileId);
+        if (storage.mode === 'keep') await setLastQualityProfileId('radarr', qualityProfileId);
         router.replace(`/movie/${added.id}`);
-      } else if (mediaType === 'tv' && sonarrConfig && lookupSeries && tvdbId && qualityProfileId && rootFolderPath) {
+      } else if (mediaType === 'tv' && sonarrConfig && lookupSeries && tvdbId && qualityProfileId && target.rootFolderPath) {
         const added = await sonarrApi.addSeries(sonarrConfig, {
           title: lookupSeries.title,
           tvdbId,
           qualityProfileId,
-          rootFolderPath,
+          rootFolderPath: target.rootFolderPath,
+          tags: target.tags,
           monitorOption,
           searchOnAdd,
         });
         await deletedLibrary.unmarkSeriesDeleted(tvdbId);
         await deletedLibrary.unmarkSeriesDeletedByTmdbId(tmdbId);
-        await setLastQualityProfileId('sonarr', qualityProfileId);
+        if (storage.mode === 'keep') await setLastQualityProfileId('sonarr', qualityProfileId);
         router.replace(`/series/${added.id}`);
       }
     } catch (e) {
@@ -378,16 +392,30 @@ export default function DiscoverDetailScreen() {
                     })
                   }
                 />
-                <SelectRow
-                  label="Root Folder"
-                  value={rootFolderPath ?? 'Select'}
-                  onPress={() =>
-                    setMenu({
-                      title: 'Root Folder',
-                      options: rootFolders.map((f) => ({ label: f.path, onPress: () => setRootFolderPath(f.path) })),
-                    })
-                  }
-                />
+                {storage.setup ? (
+                  <SelectRow
+                    label="Storage"
+                    value={STORAGE_LABELS[storage.mode]}
+                    onPress={() =>
+                      setMenu({
+                        title: 'Storage',
+                        options: (['keep', 'stream'] as StorageMode[]).map((m) => ({ label: STORAGE_LABELS[m], onPress: () => chooseStorage(m) })),
+                      })
+                    }
+                  />
+                ) : null}
+                {storage.mode === 'keep' ? (
+                  <SelectRow
+                    label="Root Folder"
+                    value={rootFolderPath ?? 'Select'}
+                    onPress={() =>
+                      setMenu({
+                        title: 'Root Folder',
+                        options: keepFolders(rootFolders).map((f) => ({ label: f.path, onPress: () => setRootFolderPath(f.path) })),
+                      })
+                    }
+                  />
+                ) : null}
                 {mediaType === 'movie' ? (
                   <>
                     <SelectRow
@@ -427,10 +455,10 @@ export default function DiscoverDetailScreen() {
                 style={[
                   styles.addButton,
                   { backgroundColor: actionTint },
-                  (adding || !qualityProfileId || !rootFolderPath) && styles.addButtonDisabled,
+                  (adding || !qualityProfileId || !target.rootFolderPath) && styles.addButtonDisabled,
                 ]}
                 onPress={submit}
-                disabled={adding || !qualityProfileId || !rootFolderPath}
+                disabled={adding || !qualityProfileId || !target.rootFolderPath}
               >
                 <Text style={[styles.addButtonText, { color: actionTextColor }]}>
                   {adding ? 'Adding…' : `Add ${mediaType === 'movie' ? 'Movie' : 'Series'}`}

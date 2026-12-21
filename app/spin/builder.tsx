@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -19,6 +19,7 @@ import { radarrApi, RadarrMovie, RadarrQualityProfile } from '../../src/api/rada
 import { sonarrApi, SonarrQualityProfile, SonarrSeries } from '../../src/api/sonarr';
 import { tmdbApi, tmdbImageUrl } from '../../src/api/tmdb';
 import { Badge } from '../../src/components/Badge';
+import { isStreamedTitle } from '../../src/lib/streamingRules';
 import { NotConfigured } from '../../src/components/NotConfigured';
 import { RatingBadges } from '../../src/components/RatingBadges';
 import { SwitchRow } from '../../src/components/SelectRow';
@@ -168,18 +169,33 @@ function isDownloaded(entry: RadarrMovie | SonarrSeries, tab: 'movies' | 'tv'): 
 function libraryBadge(entry: RadarrMovie | SonarrSeries, tab: 'movies' | 'tv') {
   if (tab === 'movies') {
     const movie = entry as RadarrMovie;
-    if (movie.hasFile) return <Badge label="Downloaded" tone="success" />;
+    if (movie.hasFile) return isStreamedTitle(movie) ? <Badge label="Streaming" tone="info" /> : <Badge label="Downloaded" tone="success" />;
     if (movie.status === 'inCinemas') return <Badge label="In Theaters" tone="accent" />;
     return <Badge label={titleCase(movie.status) || 'Missing'} tone="danger" />;
   }
+  // Same as the TV Shows list: the episode status, plus "Streaming" beside it for a streamed show.
   const series = entry as SonarrSeries;
+  const streaming = isStreamedTitle(series) ? <Badge label="Streaming" tone="info" /> : null;
+  let status: ReactNode;
   if (!series.statistics || series.statistics.episodeCount === 0) {
-    return <Badge label={titleCase(series.status)} tone={seriesStatusTone(series.status)} />;
+    status = <Badge label={titleCase(series.status)} tone={seriesStatusTone(series.status)} />;
+  } else {
+    const { episodeFileCount, episodeCount } = series.statistics;
+    status =
+      episodeFileCount >= episodeCount ? (
+        <Badge label="Complete" tone="success" />
+      ) : episodeFileCount === 0 ? (
+        <Badge label="Missing" tone="danger" />
+      ) : (
+        <Badge label={`${episodeFileCount}/${episodeCount} eps`} tone="sonarr" />
+      );
   }
-  const { episodeFileCount, episodeCount } = series.statistics;
-  if (episodeFileCount >= episodeCount) return <Badge label="Complete" tone="success" />;
-  if (episodeFileCount === 0) return <Badge label="Missing" tone="danger" />;
-  return <Badge label={`${episodeFileCount}/${episodeCount} eps`} tone="sonarr" />;
+  return (
+    <>
+      {status}
+      {streaming}
+    </>
+  );
 }
 
 function librarySize(entry: RadarrMovie | SonarrSeries, tab: 'movies' | 'tv'): number | undefined {

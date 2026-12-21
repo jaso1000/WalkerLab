@@ -9,6 +9,7 @@ import { lastfmApi, LastfmArtist } from '../../../src/api/lastfm';
 import { tmdbApi, tmdbImageUrl, TmdbSearchResult } from '../../../src/api/tmdb';
 import { alert } from '../../../src/lib/alert';
 import { quickAddToLibrary } from '../../../src/lib/quickAdd';
+import { askStorageMode } from '../../../src/lib/streaming';
 import { colors } from '../../../src/theme/colors';
 import { listStyles } from '../../components/DownloadClientView';
 import { useArtistArt, artistHref } from '../../components/Music';
@@ -72,10 +73,13 @@ export default function TvDiscoverSearch() {
       { text: 'Open', onPress: () => router.push(`/discover/${type}/${r.id}` as never) },
       {
         text: `Quick add to ${type === 'movie' ? 'Radarr' : 'Sonarr'}`,
-        onPress: () =>
-          quickAddToLibrary({ tmdb: servers.tmdb, radarr: servers.radarr, sonarr: servers.sonarr }, r.id, type)
-            .then(() => alert('Added', `${title} was added to your library.`))
-            .catch((e) => alert('Failed to add', errText(e))),
+        onPress: async () => {
+          const mode = await askStorageMode(type, type === 'movie' ? servers.radarr : servers.sonarr);
+          if (!mode) return;
+          quickAddToLibrary({ tmdb: servers.tmdb, radarr: servers.radarr, sonarr: servers.sonarr }, r.id, type, mode)
+            .then(() => alert('Added', `${title} was added to your library${mode === 'stream' ? ' to stream' : ''}.`))
+            .catch((e) => alert('Failed to add', errText(e)));
+        },
       },
       { text: 'Cancel', style: 'cancel' },
     ]);

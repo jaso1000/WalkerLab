@@ -26,6 +26,7 @@ import { sonarrApi } from '../../src/api/sonarr';
 import { omdbApi } from '../../src/api/omdb';
 import { portainerApi } from '../../src/api/portainer';
 import { tautulliApi } from '../../src/api/tautulli';
+import { infinidyskApi } from '../../src/api/infinidysk';
 import { tmdbApi, TmdbWatchRegion } from '../../src/api/tmdb';
 import { ServiceConfig, ServiceName } from '../../src/api/types';
 import { ActionSheet } from '../../src/components/ActionSheet';
@@ -62,6 +63,7 @@ const TEST_CONNECTION: Record<ServiceName, (config: ServiceConfig) => Promise<un
   transmission: transmissionApi.testConnection,
   tautulli: tautulliApi.testConnection,
   portainer: portainerApi.testConnection,
+  infinidysk: infinidyskApi.testConnection,
 };
 
 // Trims whitespace and strips a trailing slash from the URL before saving/

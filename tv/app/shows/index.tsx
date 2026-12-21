@@ -14,6 +14,7 @@ import { formatBytes, formatRelativeTime, historyEventLabel } from '../../../src
 import { colors } from '../../../src/theme/colors';
 import { ArrItem, ArrRow, ArrSection, ArrServer } from '../../components/ArrSection';
 import { Badge } from '../../components/Cards';
+import { isStreamedTitle } from '../../../src/lib/streamingRules';
 import { SortField } from '../../components/LibraryGrid';
 import { errText } from '../../components/ui';
 import { posterUrl } from '../../lib/images';
@@ -40,6 +41,7 @@ const profileName = (profiles: Profile[], id: number) => profiles.find((p) => p.
 
 const COMPLETE_BADGE: Badge = { icon: 'checkmark', color: colors.success };
 const MISSING_BADGE: Badge = { icon: 'time-outline', color: colors.accent };
+const STREAMING_BADGE: Badge = { icon: 'cloud', color: colors.info };
 
 function toItem(s: SonarrSeries, profiles: Profile[]): ShowItem {
   const st = s.statistics;
@@ -57,7 +59,7 @@ function toItem(s: SonarrSeries, profiles: Profile[]): ShowItem {
       genre: s.genres?.[0]?.toLowerCase() ?? '',
     },
     poster: posterUrl(s.images),
-    badge: !isMissing(s) ? COMPLETE_BADGE : s.monitored ? MISSING_BADGE : undefined,
+    badge: !isMissing(s) ? (isStreamedTitle(s) ? STREAMING_BADGE : COMPLETE_BADGE) : s.monitored ? MISSING_BADGE : undefined,
     subtitle: (
       <>
         {s.ratings?.value ? (
@@ -97,8 +99,8 @@ export default function TvShows() {
         key: `ep-${e.id}`,
         title: e.series?.title ?? e.title,
         subtitle: `S${e.seasonNumber} · E${e.episodeNumber} · ${e.title} · ${when(e.airDateUtc)}`,
-        meta: e.hasFile ? 'Downloaded' : e.monitored ? 'Monitored' : 'Unmonitored',
-        metaColor: e.hasFile ? colors.success : e.monitored ? tint : colors.textMuted,
+        meta: e.hasFile ? (isStreamedTitle(e.series) ? 'Streaming' : 'Downloaded') : e.monitored ? 'Monitored' : 'Unmonitored',
+        metaColor: e.hasFile ? (isStreamedTitle(e.series) ? colors.info : colors.success) : e.monitored ? tint : colors.textMuted,
         poster: posterUrl(e.series?.images) ?? '',
         onPress: () => router.push(`/shows/${e.seriesId}` as never),
       }));

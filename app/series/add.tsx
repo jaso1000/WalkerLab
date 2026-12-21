@@ -21,6 +21,7 @@ import { useServers } from '../../src/context/ServersContext';
 import { alert } from '../../src/lib/alert';
 import { SONARR_MONITOR_OPTIONS, SonarrMonitorOption } from '../../src/lib/constants';
 import { getLastQualityProfileId, setLastQualityProfileId } from '../../src/lib/preferences';
+import { addTarget, highestQualityProfileId, keepFolders, STORAGE_LABELS, StorageMode, useStorageChoice } from '../../src/lib/streaming';
 import { useTabBarClearance } from '../../src/lib/tabBarClearance';
 import { colors } from '../../src/theme/colors';
 
@@ -51,6 +52,16 @@ export default function AddSeriesScreen() {
   const [searchOnAdd, setSearchOnAdd] = useState(true);
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState<{ title: string; options: ActionSheetOption[] } | null>(null);
+  // Keep/Stream - only offered when this server is set up to stream (src/lib/streaming.ts).
+  const storage = useStorageChoice('tv', config, rootFolders);
+  const target = addTarget(storage.mode, storage.setup, rootFolderPath);
+  // Stream defaults to the best quality profile (no disk cost); Keep goes back to the remembered one.
+  const chooseStorage = async (mode: StorageMode) => {
+    storage.setMode(mode);
+    const pick = mode === 'stream' ? highestQualityProfileId(profiles) : await getLastQualityProfileId('sonarr');
+    const id = profiles.find((p) => p.id === pick)?.id ?? profiles[0]?.id;
+    if (id !== undefined) setQualityProfileId(id);
+  };
 
   // Loads Sonarr's profile/root-folder options once, defaulting the quality
   // profile to whatever was last used for a Sonarr add.
@@ -64,7 +75,7 @@ export default function AddSeriesScreen() {
       });
       sonarrApi.getRootFolders(config).then((list) => {
         setRootFolders(list);
-        setRootFolderPath((prev) => prev ?? list[0]?.path ?? null);
+        setRootFolderPath((prev) => prev ?? keepFolders(list)[0]?.path ?? null);
       });
     }, [config])
   );
@@ -125,18 +136,19 @@ export default function AddSeriesScreen() {
   // Adds the selected series using this form's own config fields, remembers
   // the chosen quality profile for next time, and returns on success.
   const submit = async () => {
-    if (!config || !selected || !qualityProfileId || !rootFolderPath || !selected.tvdbId) return;
+    if (!config || !selected || !qualityProfileId || !target.rootFolderPath || !selected.tvdbId) return;
     setAdding(true);
     try {
       const added = await sonarrApi.addSeries(config, {
         title: selected.title,
         tvdbId: selected.tvdbId,
         qualityProfileId,
-        rootFolderPath,
+        rootFolderPath: target.rootFolderPath!,
+        tags: target.tags,
         monitorOption,
         searchOnAdd,
       });
-      await setLastQualityProfileId('sonarr', qualityProfileId);
+      if (storage.mode === 'keep') await setLastQualityProfileId('sonarr', qualityProfileId);
       router.replace(`/series/${added.id}`);
     } catch (e) {
       alert('Failed to add', e instanceof Error ? e.message : 'Unknown error');
@@ -188,16 +200,30 @@ export default function AddSeriesScreen() {
                 })
               }
             />
-            <SelectRow
-              label="Root Folder"
-              value={rootFolderPath ?? 'Select'}
-              onPress={() =>
-                setMenu({
-                  title: 'Root Folder',
-                  options: rootFolders.map((f) => ({ label: f.path, onPress: () => setRootFolderPath(f.path) })),
-                })
-              }
-            />
+            {storage.setup ? (
+              <SelectRow
+                label="Storage"
+                value={STORAGE_LABELS[storage.mode]}
+                onPress={() =>
+                  setMenu({
+                    title: 'Storage',
+                    options: (['keep', 'stream'] as StorageMode[]).map((m) => ({ label: STORAGE_LABELS[m], onPress: () => chooseStorage(m) })),
+                  })
+                }
+              />
+            ) : null}
+            {storage.mode === 'keep' ? (
+              <SelectRow
+                label="Root Folder"
+                value={rootFolderPath ?? 'Select'}
+                onPress={() =>
+                  setMenu({
+                    title: 'Root Folder',
+                    options: keepFolders(rootFolders).map((f) => ({ label: f.path, onPress: () => setRootFolderPath(f.path) })),
+                  })
+                }
+              />
+            ) : null}
             <SelectRow
               label="Monitor"
               value={SONARR_MONITOR_OPTIONS.find((o) => o.value === monitorOption)?.label ?? 'All Episodes'}
@@ -212,9 +238,9 @@ export default function AddSeriesScreen() {
           </View>
 
           <TouchableOpacity
-            style={[styles.addButton, (adding || !qualityProfileId || !rootFolderPath) && styles.addButtonDisabled]}
+            style={[styles.addButton, (adding || !qualityProfileId || !target.rootFolderPath) && styles.addButtonDisabled]}
             onPress={submit}
-            disabled={adding || !qualityProfileId || !rootFolderPath}
+            disabled={adding || !qualityProfileId || !target.rootFolderPath}
           >
             <Text style={styles.addButtonText}>{adding ? 'Adding…' : 'Add Series'}</Text>
           </TouchableOpacity>

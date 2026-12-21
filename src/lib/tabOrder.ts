@@ -30,25 +30,28 @@ const VALID_IDS = new Set<string>(DEFAULT_TAB_ORDER);
 // section ids - guards against a stale shape left over from before a
 // section was added/removed, the same way startupScreen.ts's VALID_IDS
 // guards a single stale value.
-function isValidOrder(value: unknown): value is StartupSectionId[] {
-  return (
-    Array.isArray(value) &&
-    value.length === DEFAULT_TAB_ORDER.length &&
-    new Set(value).size === value.length &&
-    value.every((id) => VALID_IDS.has(id))
-  );
+// Accepts a saved order from before a section existed: unknown/duplicate ids
+// are dropped and any missing sections are appended in their default order,
+// so adding a section (e.g. InfiniDysk) never throws away someone's custom
+// order. Null when there's nothing usable at all.
+function normalizeOrder(value: unknown): StartupSectionId[] | null {
+  if (!Array.isArray(value)) return null;
+  const seen = new Set<string>();
+  const kept = value.filter((id): id is StartupSectionId => typeof id === 'string' && VALID_IDS.has(id) && !seen.has(id) && !!seen.add(id));
+  if (kept.length === 0) return null;
+  return [...kept, ...DEFAULT_TAB_ORDER.filter((id) => !seen.has(id))];
 }
 
 export async function getTabOrder(profileId: string): Promise<StartupSectionId[]> {
   if (usesServer()) {
     const res = await apiFetch<{ order: StartupSectionId[] | null }>(`/api/tab-order/${profileId}`);
-    return isValidOrder(res.order) ? res.order : DEFAULT_TAB_ORDER;
+    return normalizeOrder(res.order) ?? DEFAULT_TAB_ORDER;
   }
   const raw = await AsyncStorage.getItem(keyFor(profileId));
   if (!raw) return DEFAULT_TAB_ORDER;
   try {
     const parsed = JSON.parse(raw);
-    return isValidOrder(parsed) ? parsed : DEFAULT_TAB_ORDER;
+    return normalizeOrder(parsed) ?? DEFAULT_TAB_ORDER;
   } catch {
     return DEFAULT_TAB_ORDER;
   }

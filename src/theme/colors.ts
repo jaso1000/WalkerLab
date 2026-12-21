@@ -74,6 +74,9 @@ export const colors = {
   // reusing any other service's hue (sonarr/qbittorrent are already blue).
   portainer: '#13C4CC',
   portainerMuted: 'rgba(19,196,204,0.15)',
+  // InfiniDysk (Usenet streaming) - the blue end of its logo's gradient.
+  infinidysk: '#0194F7',
+  infinidyskMuted: 'rgba(1,148,247,0.15)',
 
   // NZBGet - alternate Downloads-section client alongside SABnzbd (see
   // downloads.tsx). A distinct orange, deliberately not reusing sabnzbd's

@@ -20,6 +20,13 @@ export function formatBytes(bytes?: number): string {
 // Formats a duration in seconds as e.g. "2h 14m" (or just "45m" / "30s" once
 // it drops below an hour/minute) - used for Tautulli's per-user/per-item
 // total watch time.
+// Bytes per second -> "84 Mbit/s", the unit people compare with their internet plan.
+export function formatBitrate(bytesPerSec: number): string {
+  const mbit = (bytesPerSec * 8) / 1_000_000;
+  if (mbit >= 1000) return `${(mbit / 1000).toFixed(1)} Gbit/s`;
+  return `${mbit >= 10 ? Math.round(mbit) : mbit.toFixed(1)} Mbit/s`;
+}
+
 export function formatDuration(seconds?: number): string {
   if (!seconds) return '0m';
   const hours = Math.floor(seconds / 3600);

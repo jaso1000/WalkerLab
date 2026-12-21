@@ -30,6 +30,7 @@ import {
 } from '../src/api/sonarr';
 import { ActionSheet, ActionSheetOption } from '../src/components/ActionSheet';
 import { Badge } from '../src/components/Badge';
+import { isStreamedTitle } from '../src/lib/streamingRules';
 import { RatingBadges } from '../src/components/RatingBadges';
 import { NotConfigured } from '../src/components/NotConfigured';
 import { ServerPanel } from '../src/components/ServerPanel';
@@ -128,6 +129,7 @@ const SeriesRow = memo(function SeriesRow({ item, onLongPress }: { item: SonarrS
         </Text>
         <View style={styles.badgeRow}>
           {episodeBadge(item)}
+          {isStreamedTitle(item) ? <Badge label="Streaming" tone="info" /> : null}
           {countdown ? <Badge label={countdown} tone="info" /> : null}
           {item.statistics?.sizeOnDisk ? <Text style={styles.size}>{formatBytes(item.statistics.sizeOnDisk)}</Text> : null}
         </View>
@@ -821,7 +823,9 @@ export default function SeriesScreen() {
                           S{item.seasonNumber}E{item.episodeNumber} · {item.title}
                         </Text>
                         <Text style={styles.historyDate}>{formatTime(item.airDateUtc)}</Text>
-                        {item.hasFile ? <Badge label="Downloaded" tone="success" /> : null}
+                        {item.hasFile ? (
+                          isStreamedTitle(item.series) ? <Badge label="Streaming" tone="info" /> : <Badge label="Downloaded" tone="success" />
+                        ) : null}
                       </View>
                     </Pressable>
                   );
