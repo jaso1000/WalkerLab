@@ -1,0 +1,50 @@
+# Streaming from Usenet (optional)
+
+WalkerLab can add a movie or show as **Stream** instead of **Keep**. A streamed title still shows up in Radarr/Sonarr and in Plex or Jellyfin like any other title. The difference is that nothing is downloaded to your disk: the file is a link that plays straight from Usenet when you press play.
+
+This is entirely optional. If you don't set it up, WalkerLab works exactly as it always has. You won't see a Keep/Stream choice or any Streaming badges.
+
+## What you need
+
+- **A streaming download client** that pretends to be SABnzbd for Radarr/Sonarr and exposes its files as a mounted folder. Two examples are [InfiniDysk](https://github.com/infinidysk) and [nzbdav](https://github.com/nzbdav-dev/nzbdav). WalkerLab doesn't stream anything itself. It just tells Radarr/Sonarr which client to use.
+- **A Usenet provider with good retention.** Streams play from the provider every time, so an article that has expired or been taken down stops playing.
+- **A fast internet connection.** A 4K remux can need 80–100+ Mbps while it plays.
+
+## Setup
+
+Do this in Radarr, and the same in Sonarr if you want to stream shows.
+
+1. **Set up your streaming client** and mount its files somewhere on the host. Radarr/Sonarr and Plex/Jellyfin all need to see the mount at a path they can read. Follow your client's own docs for this part.
+2. **Create a tag named exactly `stream`.** Go to Settings > Tags in Radarr/Sonarr.
+3. **Add a root folder with `Stream` or `Streaming` in its path.** An example is `/media/Streaming/Movies`. This is where the streamed links go, so keep it separate from your normal library folders.
+4. **Add the streaming client as a download client.** Give it the `stream` tag, and set its priority higher (a lower number) than your normal client. Radarr/Sonarr then send anything tagged `stream` to it, and everything else to your normal downloader.
+5. **Add the Streaming folder as a library in Plex or Jellyfin,** for example "Movies (Streaming)". Turn off any jobs that read whole files, like intro/credit detection, thumbnail previews and media analysis, for that library. Otherwise those jobs would stream every file just to scan it.
+
+WalkerLab notices the setup by itself. Once a server has both the `stream` tag and a Streaming root folder, the choice appears. There's nothing to switch on in the app.
+
+## Using it in WalkerLab
+
+- **Adding a movie or show** (Discover, the Movies/TV add screens, and the TV app): pick **Keep (download a copy)** or **Stream (play from Usenet)**. One-tap quick adds ask you which one with a short prompt.
+- **Stream picks the best quality for you.** Streaming doesn't use disk space, so a Stream add defaults to your highest-quality profile. You can still change it before adding. Keep adds use your normal profile.
+- **Streamed titles are marked.** Lists, detail pages and Discover's Recently Added show a blue **Streaming** badge (a cloud on posters) in place of "Downloaded". File details still show the file's size and quality.
+
+### Tip: a quality profile for streaming
+
+Streaming costs no disk space, so it makes sense to aim high but have a fallback. Make a profile that allows 720p, 1080p, 4K and 4K Remux, with its cutoff set to 4K Remux. Titles with a 4K release then get the best version available. Titles without one still grab 1080p or 720p instead of nothing. WalkerLab picks the profile that reaches the highest quality, and breaks ties by the one with more fallbacks.
+
+If you want the highest bitrate, also clear the maximum and preferred sizes for the 2160p qualities in Radarr (Settings > Quality). Then the largest release of a given quality wins.
+
+Avoid **BR-DISK**. It's a full disc image (`.iso`), and Plex and Jellyfin can't play it as a normal file.
+
+## The InfiniDysk section (optional)
+
+If you use InfiniDysk, WalkerLab can show it as its own section. It shows what's streaming now and recent activity, plus health and server details. It's off by default. To use it:
+
+1. Turn it on in Settings.
+2. Enter InfiniDysk's URL and its **admin** API key. This isn't the SABnzbd-style key you gave Radarr/Sonarr.
+
+## Things to know
+
+- **Folder and tag names matter.** WalkerLab treats any root folder with a `Stream` or `Streaming` path segment as a streaming folder, and leaves it out of the Keep choices. If your normal library happens to live in a folder with that name, rename the folder or don't use these names for anything else. The same goes for a `stream` tag you already use for something else.
+- **Old streams can break.** If a release is removed from your provider after you added it, that title won't play any more. Some streaming clients can find a replacement release for you on their own.
+- **Changing your mind.** To switch a title between Keep and Stream, change its root folder and tag in Radarr/Sonarr and search again.

@@ -19,6 +19,7 @@ A cross-platform (iOS + Android + Docker/web) app for managing your home media s
 - **Stats** (Tautulli) — see what's playing on Plex right now, who's watching, and library-wide watch history and trends.
 - **Containers** (Portainer) — start, stop, restart, or recreate any container in your Docker stack, right from the app.
 - **Spin** — build a wheel out of titles from your Movies and TV library (mix both, or keep them separate), then spin it to randomly pick something to watch. Save as many named wheels as you like and revisit them anytime, with an optional "remove after landing" toggle per wheel. On the Docker/web build, any wheel can be shared with every user on the instance.
+- **Streaming from Usenet (optional)** — if you run a streaming download client like InfiniDysk or nzbdav, add titles as **Stream** instead of **Keep**. They play straight from Usenet without using disk space, and get a Streaming badge in your library. Nothing changes unless you set it up. See [docs/streaming.md](docs/streaming.md).
 - **Server Profiles** — manage more than one server stack from a single install, each fully isolated, with encrypted backup and restore.
 - **Self-hosted web option** — run WalkerLab as its own Docker container with a secure admin login, so you can manage your stack remotely without exposing your other services directly to the internet.
 - **Multi-user (Docker/web)** — the admin can create additional accounts from Settings, each with their own completely independent set of Server Profiles on the same shared instance.
