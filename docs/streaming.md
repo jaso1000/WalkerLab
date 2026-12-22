@@ -2,7 +2,7 @@
 
 WalkerLab can add a movie or show as **Stream** instead of **Keep**. A streamed title still shows up in Radarr/Sonarr and in Plex or Jellyfin like any other title. The difference is that nothing is downloaded to your disk: the file is a link that plays straight from Usenet when you press play.
 
-This is entirely optional. If you don't set it up, WalkerLab works exactly as it always has. You won't see a Keep/Stream choice or any Streaming badges.
+This is entirely optional and off by default. It only switches on when you turn on the **InfiniDysk** section in Settings. Until then WalkerLab works exactly as it always has, with no Keep/Stream choice and no Streaming badges, whatever your folders and tags are called.
 
 ## What you need
 
@@ -20,7 +20,7 @@ Do this in Radarr, and the same in Sonarr if you want to stream shows.
 4. **Add the streaming client as a download client.** Give it the `stream` tag, and set its priority higher (a lower number) than your normal client. Radarr/Sonarr then send anything tagged `stream` to it, and everything else to your normal downloader.
 5. **Add the Streaming folder as a library in Plex or Jellyfin,** for example "Movies (Streaming)". Turn off any jobs that read whole files, like intro/credit detection, thumbnail previews and media analysis, for that library. Otherwise those jobs would stream every file just to scan it.
 
-WalkerLab notices the setup by itself. Once a server has both the `stream` tag and a Streaming root folder, the choice appears. There's nothing to switch on in the app.
+6. **Turn on streaming in WalkerLab:** switch on the **InfiniDysk** section in Settings. This is the on/off switch for all of WalkerLab's streaming features, even if you use a different streaming client. Once it's on and a server has both the `stream` tag and a Streaming root folder, the Keep/Stream choice appears. If you don't use InfiniDysk, you can leave its URL and key empty and hide the section from your navigation.
 
 ## Using it in WalkerLab
 
@@ -36,15 +36,12 @@ If you want the highest bitrate, also clear the maximum and preferred sizes for 
 
 Avoid **BR-DISK**. It's a full disc image (`.iso`), and Plex and Jellyfin can't play it as a normal file.
 
-## The InfiniDysk section (optional)
+## The InfiniDysk section
 
-If you use InfiniDysk, WalkerLab can show it as its own section. It shows what's streaming now and recent activity, plus health and server details. It's off by default. To use it:
-
-1. Turn it on in Settings.
-2. Enter InfiniDysk's URL and its **admin** API key. This isn't the SABnzbd-style key you gave Radarr/Sonarr.
+If you use InfiniDysk, the section you switched on in step 6 also shows what's streaming now and recent activity, plus health and server details. Enter InfiniDysk's URL and its **admin** API key in Settings. This isn't the SABnzbd-style key you gave Radarr/Sonarr.
 
 ## Things to know
 
-- **Folder and tag names matter.** WalkerLab treats any root folder with a `Stream` or `Streaming` path segment as a streaming folder, and leaves it out of the Keep choices. If your normal library happens to live in a folder with that name, rename the folder or don't use these names for anything else. The same goes for a `stream` tag you already use for something else.
+- **Folder and tag names matter once it's on.** While streaming is switched on, WalkerLab treats any root folder with a `Stream` or `Streaming` path segment as a streaming folder, and leaves it out of the Keep choices. Don't use these names for anything else. The same goes for a `stream` tag you already use for something else. With streaming switched off, the names don't matter.
 - **Old streams can break.** If a release is removed from your provider after you added it, that title won't play any more. Some streaming clients can find a replacement release for you on their own.
 - **Changing your mind.** To switch a title between Keep and Stream, change its root folder and tag in Radarr/Sonarr and search again.

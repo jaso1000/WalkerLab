@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { sonarrApi, SonarrEpisode, SonarrEpisodeFile } from '../../../../src/api/sonarr';
 import { FileDetailsCard } from '../../../../src/components/FileDetailsCard';
-import { isStreamingFolder } from '../../../../src/lib/streamingRules';
+import { isStreamingFolder, useStreamingEnabled } from '../../../../src/lib/streaming';
 import { useServers } from '../../../../src/context/ServersContext';
 import { alert } from '../../../../src/lib/alert';
 import { formatBytes, formatDate } from '../../../../src/lib/format';
@@ -33,6 +33,7 @@ import { colors } from '../../../../src/theme/colors';
 // exactly like tabBarClearance does for the floating nav pill underneath it.
 const BULK_BAR_CLEARANCE = 92;
 export default function SeasonEpisodesScreen() {
+  useStreamingEnabled();
   const tabBarClearance = useTabBarClearance();
   const { id, season, seriesTitle } = useLocalSearchParams<{ id: string; season: string; seriesTitle?: string }>();
   const seriesId = Number(id);

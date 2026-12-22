@@ -29,7 +29,7 @@ import {
 } from '../src/api/radarr';
 import { ActionSheet, ActionSheetOption } from '../src/components/ActionSheet';
 import { Badge } from '../src/components/Badge';
-import { isStreamedTitle } from '../src/lib/streamingRules';
+import { isStreamedTitle, useStreamingEnabled } from '../src/lib/streaming';
 import { RatingBadges } from '../src/components/RatingBadges';
 import { NotConfigured } from '../src/components/NotConfigured';
 import { ServerPanel } from '../src/components/ServerPanel';
@@ -129,6 +129,7 @@ function nearestUpcomingLabel(item: RadarrMovie): string {
 // stable) so this stays effective without extra `useCallback` wiring at the
 // call site.
 const MovieRow = memo(function MovieRow({ item, onLongPress }: { item: RadarrMovie; onLongPress: (item: RadarrMovie) => void }) {
+  useStreamingEnabled();
   const poster = item.images.find((i) => i.coverType === 'poster');
   const countdown = formatCountdown(nearestUpcomingDate(item));
   return (
@@ -165,6 +166,7 @@ function activityTone(item: RadarrQueueItem): 'danger' | 'accent' | 'success' {
 // same reason as `MovieRow` above. Self-contained (only reads module-scope
 // `router`), so no extra props needed for the memo to take effect.
 const UpcomingRow = memo(function UpcomingRow({ item }: { item: RadarrMovie }) {
+  useStreamingEnabled();
   const poster = item.images.find((i) => i.coverType === 'poster');
   return (
     <Pressable style={[styles.card, styles.rowItem]} onPress={() => router.push(`/movie/${item.id}`)}>
@@ -330,6 +332,7 @@ function sortValue(item: RadarrMovie, key: SortKey, profiles: RadarrQualityProfi
 }
 
 export default function MoviesScreen() {
+  useStreamingEnabled();
   const { names } = useSectionNames();
   const { servers } = useServers();
   const config = servers.radarr;

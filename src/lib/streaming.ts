@@ -13,15 +13,25 @@
 // folder with a "Stream"/"Streaming" path segment. Anyone without that never
 // sees the choice, and the normal ("keep") folder list never includes the
 // Streaming folder - so a plain add can't land there by accident.
-import { useEffect, useState } from 'react';
+//
+// All of it also needs the InfiniDysk section switched on (see
+// setStreamingEnabled in streamingRules.ts).
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { radarrApi } from '../api/radarr';
 import { sonarrApi } from '../api/sonarr';
 import { ArrTag, ServiceConfig } from '../api/types';
 import { alert } from './alert';
 import { MediaKind } from './discoverCategories';
-import { StorageMode, StreamSetup, streamSetupFrom } from './streamingRules';
+import { isStreamingEnabled, StorageMode, StreamSetup, streamSetupFrom, subscribeStreamingEnabled } from './streamingRules';
 
 export * from './streamingRules';
+
+// Re-renders the caller when the streaming switch flips. Call it in any
+// component that shows Streaming badges, and put the result in the deps of
+// anything that works badges out ahead of time.
+export function useStreamingEnabled(): boolean {
+  return useSyncExternalStore(subscribeStreamingEnabled, isStreamingEnabled, isStreamingEnabled);
+}
 
 function arrFor(kind: MediaKind) {
   return kind === 'movie' ? radarrApi : sonarrApi;
@@ -43,6 +53,7 @@ export async function loadStreamSetup(kind: MediaKind, config: ServiceConfig): P
 // (never streaming) until it loads or if it fails - so the add form always
 // works, it just won't offer Stream.
 export function useArrTags(kind: MediaKind, config: ServiceConfig | undefined): ArrTag[] {
+  useStreamingEnabled();
   const [tags, setTags] = useState<ArrTag[]>([]);
   const baseUrl = config?.baseUrl;
   const profileId = config?.profileId;

@@ -14,7 +14,7 @@ import { formatBytes, formatRelativeTime, historyEventLabel } from '../../../src
 import { colors } from '../../../src/theme/colors';
 import { ArrItem, ArrRow, ArrSection, ArrServer } from '../../components/ArrSection';
 import { Badge } from '../../components/Cards';
-import { isStreamedTitle } from '../../../src/lib/streamingRules';
+import { isStreamedTitle, useStreamingEnabled } from '../../../src/lib/streaming';
 import { SortField } from '../../components/LibraryGrid';
 import { errText } from '../../components/ui';
 import { posterUrl } from '../../lib/images';
@@ -80,12 +80,15 @@ const when = (iso?: string) =>
 
 export default function TvShows() {
   const { servers, ready } = useEnabledServers();
+  // Badges are worked out as rows load, so reload when streaming is switched on/off.
+  const streamingOn = useStreamingEnabled();
   const config = servers.sonarr;
 
   const loadLibrary = useCallback(async () => {
     const [series, profiles] = await Promise.all([sonarrApi.getSeries(config!), sonarrApi.getQualityProfiles(config!).catch(() => [])]);
     return series.map((x) => toItem(x, profiles));
-  }, [config]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config, streamingOn]);
 
   const loadUpcoming = useCallback(async (): Promise<ArrRow[]> => {
     const start = new Date();
@@ -104,7 +107,8 @@ export default function TvShows() {
         poster: posterUrl(e.series?.images) ?? '',
         onPress: () => router.push(`/shows/${e.seriesId}` as never),
       }));
-  }, [config]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config, streamingOn]);
 
   const loadActivity = useCallback(
     async (refresh: () => void): Promise<ArrRow[]> => {

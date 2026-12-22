@@ -19,7 +19,7 @@ import { radarrApi, RadarrMovie, RadarrQualityProfile } from '../../src/api/rada
 import { sonarrApi, SonarrQualityProfile, SonarrSeries } from '../../src/api/sonarr';
 import { tmdbApi, tmdbImageUrl } from '../../src/api/tmdb';
 import { Badge } from '../../src/components/Badge';
-import { isStreamedTitle } from '../../src/lib/streamingRules';
+import { isStreamedTitle, useStreamingEnabled } from '../../src/lib/streaming';
 import { NotConfigured } from '../../src/components/NotConfigured';
 import { RatingBadges } from '../../src/components/RatingBadges';
 import { SwitchRow } from '../../src/components/SelectRow';
@@ -219,6 +219,7 @@ const LibraryCard = memo(function LibraryCard({
   onPress: () => void;
   onLongPress: () => void;
 }) {
+  useStreamingEnabled();
   const poster = posterUrl(entry.images);
   const size = librarySize(entry, tab);
   const rating = tab === 'movies' ? (entry as RadarrMovie).ratings?.imdb?.value : (entry as SonarrSeries).ratings?.value;
@@ -384,6 +385,7 @@ function PickerControls({
 }
 
 export default function WheelBuilderScreen() {
+  useStreamingEnabled();
   const { wheelId } = useLocalSearchParams<{ wheelId?: string }>();
   const isEditing = !!wheelId;
   const { servers } = useServers();

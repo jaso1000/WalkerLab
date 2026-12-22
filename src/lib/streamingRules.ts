@@ -7,6 +7,32 @@ export type StorageMode = 'keep' | 'stream';
 
 export const STREAM_TAG_LABEL = 'stream';
 
+// The whole Keep/Stream feature is opt-in: it only works while the InfiniDysk
+// section is switched on (ServiceEnabledProvider keeps this in step with that
+// toggle). Off, every rule below acts as if streaming didn't exist - so a
+// library that happens to sit in a folder called "Streaming", or a `stream`
+// tag used for something else, can't trigger it. Starts off, matching the
+// section's default.
+let streamingEnabled = false;
+const streamingListeners = new Set<() => void>();
+
+export function setStreamingEnabled(on: boolean): void {
+  if (on === streamingEnabled) return;
+  streamingEnabled = on;
+  streamingListeners.forEach((l) => l());
+}
+
+export function isStreamingEnabled(): boolean {
+  return streamingEnabled;
+}
+
+export function subscribeStreamingEnabled(listener: () => void): () => void {
+  streamingListeners.add(listener);
+  return () => {
+    streamingListeners.delete(listener);
+  };
+}
+
 export interface StreamSetup {
   tagId: number;
   folder: string;
@@ -14,7 +40,7 @@ export interface StreamSetup {
 
 // A "Stream" or "Streaming" path segment, e.g. /media_data/Streaming/Movies.
 export function isStreamingFolder(path: string): boolean {
-  return /(^|[\\/])stream(ing)?([\\/]|$)/i.test(path);
+  return streamingEnabled && /(^|[\\/])stream(ing)?([\\/]|$)/i.test(path);
 }
 
 export function keepFolders<T extends { path: string }>(folders: T[]): T[] {
@@ -33,6 +59,7 @@ export function streamSetupFrom(tags: ArrTag[], folders: { path: string }[]): St
 
 // True when an item in the library is tagged to stream.
 export function isStreamedItem(itemTags: number[] | undefined, tags: ArrTag[]): boolean {
+  if (!streamingEnabled) return false;
   const id = streamTagId(tags);
   return id !== undefined && !!itemTags?.includes(id);
 }

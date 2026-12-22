@@ -30,7 +30,7 @@ import {
 } from '../src/api/sonarr';
 import { ActionSheet, ActionSheetOption } from '../src/components/ActionSheet';
 import { Badge } from '../src/components/Badge';
-import { isStreamedTitle } from '../src/lib/streamingRules';
+import { isStreamedTitle, useStreamingEnabled } from '../src/lib/streaming';
 import { RatingBadges } from '../src/components/RatingBadges';
 import { NotConfigured } from '../src/components/NotConfigured';
 import { ServerPanel } from '../src/components/ServerPanel';
@@ -113,6 +113,7 @@ function episodeBadge(item: SonarrSeries) {
 // `setMenuFor` (a state setter, always referentially stable) so this stays
 // effective without extra `useCallback` wiring at the call site.
 const SeriesRow = memo(function SeriesRow({ item, onLongPress }: { item: SonarrSeries; onLongPress: (item: SonarrSeries) => void }) {
+  useStreamingEnabled();
   const poster = item.images.find((i) => i.coverType === 'poster');
   const countdown = formatCountdown(item.nextAiring);
   return (
@@ -200,6 +201,7 @@ function sortValue(item: SonarrSeries, key: SortKey, profiles: SonarrQualityProf
 }
 
 export default function SeriesScreen() {
+  useStreamingEnabled();
   const { names } = useSectionNames();
   const { servers } = useServers();
   const config = servers.sonarr;

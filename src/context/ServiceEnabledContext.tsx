@@ -4,6 +4,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ServiceName } from '../api/types';
 import { getServiceEnabledOverrides, setServiceEnabledOverrides } from '../lib/serviceEnabled';
+import { setStreamingEnabled } from '../lib/streamingRules';
 import { useProfiles } from './ProfilesContext';
 
 // Services that start switched off (see isEnabled below).
@@ -76,6 +77,11 @@ export function ServiceEnabledProvider({ children }: { children: React.ReactNode
     },
     [activeProfileId]
   );
+
+  // Usenet streaming (the Keep/Stream choice and Streaming badges) is opt-in,
+  // tied to the InfiniDysk section's toggle.
+  const streamingOn = isEnabled('infinidysk');
+  useEffect(() => setStreamingEnabled(streamingOn), [streamingOn]);
 
   const value = useMemo(() => ({ isEnabled, setEnabled }), [isEnabled, setEnabled]);
 

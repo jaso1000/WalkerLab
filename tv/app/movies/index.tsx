@@ -13,7 +13,7 @@ import { formatBytes, formatRelativeTime, historyEventLabel } from '../../../src
 import { colors } from '../../../src/theme/colors';
 import { ArrItem, ArrRow, ArrSection, ArrServer } from '../../components/ArrSection';
 import { Badge } from '../../components/Cards';
-import { isStreamedTitle } from '../../../src/lib/streamingRules';
+import { isStreamedTitle, useStreamingEnabled } from '../../../src/lib/streaming';
 import { SortField } from '../../components/LibraryGrid';
 import { errText } from '../../components/ui';
 import { posterUrl } from '../../lib/images';
@@ -104,12 +104,15 @@ function nearestRelease(m: RadarrMovie): { day: Date; label: string } | null {
 
 export default function TvMovies() {
   const { servers, ready } = useEnabledServers();
+  // Badges are worked out as rows load, so reload when streaming is switched on/off.
+  const streamingOn = useStreamingEnabled();
   const config = servers.radarr;
 
   const loadLibrary = useCallback(async () => {
     const [movies, profiles] = await Promise.all([radarrApi.getMovies(config!), radarrApi.getQualityProfiles(config!).catch(() => [])]);
     return movies.map((x) => toItem(x, profiles));
-  }, [config]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config, streamingOn]);
 
   const loadUpcoming = useCallback(async (): Promise<ArrRow[]> => {
     const start = new Date();
@@ -130,7 +133,8 @@ export default function TvMovies() {
         poster: posterUrl(m.images) ?? '',
         onPress: () => router.push(`/movies/${m.id}` as never),
       }));
-  }, [config]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config, streamingOn]);
 
   const loadActivity = useCallback(
     async (refresh: () => void): Promise<ArrRow[]> => {

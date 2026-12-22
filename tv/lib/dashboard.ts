@@ -9,7 +9,7 @@ import { sonarrApi, SonarrEpisode } from '../../src/api/sonarr';
 import { tautulliApi, TautulliSession } from '../../src/api/tautulli';
 import { ServiceConfig, ServiceName } from '../../src/api/types';
 import { posterUrl as smallPoster } from './images';
-import { isStreamedTitle } from '../../src/lib/streamingRules';
+import { isStreamedTitle, useStreamingEnabled } from '../../src/lib/streaming';
 
 type Servers = Partial<Record<ServiceName, ServiceConfig>>;
 
@@ -249,6 +249,8 @@ export function useDashboard(servers: Servers, ready: boolean) {
   const [data, setData] = useState<DashboardData>(EMPTY);
   const [loading, setLoading] = useState(true);
   const inFlight = useRef(false);
+  // Streamed flags are worked out as rows load, so reload when streaming is switched on/off.
+  const streamingOn = useStreamingEnabled();
 
   const load = useCallback(async () => {
     if (!ready || inFlight.current) return;
@@ -276,7 +278,8 @@ export function useDashboard(servers: Servers, ready: boolean) {
     });
     setLoading(false);
     inFlight.current = false;
-  }, [servers, ready]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [servers, ready, streamingOn]);
 
   useEffect(() => {
     load();
