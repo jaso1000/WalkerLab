@@ -60,6 +60,7 @@ import { useTabBarClearance } from '../src/lib/tabBarClearance';
 import { HeaderTitle } from '../src/components/HeaderTitle';
 import { SECTION_META } from '../src/lib/sectionMeta';
 import { useSectionReset } from '../src/lib/sectionReset';
+import { genreHref, genreTiles } from '../src/lib/discoverGenres';
 import { colors } from '../src/theme/colors';
 
 // Main Discover screen: universal search with quick-add, plus three
@@ -687,6 +688,7 @@ export default function DiscoverScreen() {
                       soft off-white rather than stark #FFFFFF so it still
                       reads as part of this dark theme. */}
                   <LogoRow title="Studios" items={studioItems} onPressItem={openStudio} logoTintColor={colors.textPrimary} />
+                  <LogoRow title="Genres" items={genreTiles('all')} onPressItem={(g) => router.push(genreHref(g.id, 'all') as never)} />
                   <View style={{ height: 32 }} />
                 </ScrollView>
               )}
@@ -725,6 +727,7 @@ export default function DiscoverScreen() {
                       soft off-white rather than stark #FFFFFF so it still
                       reads as part of this dark theme. */}
                   <LogoRow title="Studios" items={studioItems} onPressItem={openStudio} logoTintColor={colors.textPrimary} />
+                  <LogoRow title="Genres" items={genreTiles('movie')} onPressItem={(g) => router.push(genreHref(g.id, 'movie') as never)} />
                   <View style={{ height: 32 }} />
                 </ScrollView>
               )}
@@ -751,6 +754,7 @@ export default function DiscoverScreen() {
                     />
                   ))}
                   <LogoRow title="Streaming Service" items={tvProviders} onPressItem={(item) => openProvider(item, 'tv')} />
+                  <LogoRow title="Genres" items={genreTiles('tv')} onPressItem={(g) => router.push(genreHref(g.id, 'tv') as never)} />
                   <View style={{ height: 32 }} />
                 </ScrollView>
               )}
@@ -834,9 +838,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 24,
+    borderRadius: 10,
+    backgroundColor: colors.surface,
     paddingHorizontal: 16,
     height: 48,
   },

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import {
@@ -9,6 +10,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -35,6 +37,7 @@ const BULK_BAR_CLEARANCE = 92;
 export default function SeasonEpisodesScreen() {
   useStreamingEnabled();
   const tabBarClearance = useTabBarClearance();
+  const narrow = useWindowDimensions().width < 600;
   const { id, season, seriesTitle } = useLocalSearchParams<{ id: string; season: string; seriesTitle?: string }>();
   const seriesId = Number(id);
   const seasonNumber = Number(season);
@@ -57,7 +60,7 @@ export default function SeasonEpisodesScreen() {
     if (!config) return;
     setLoading(true);
     try {
-      const all = await sonarrApi.getEpisodes(config, seriesId);
+      const all = await sonarrApi.getEpisodes(config, seriesId, true);
       const seasonEpisodes = all.filter((e) => e.seasonNumber === seasonNumber);
       setEpisodes(seasonEpisodes);
       const withFiles = seasonEpisodes.filter((e) => e.hasFile);
@@ -232,6 +235,7 @@ export default function SeasonEpisodesScreen() {
           renderItem={({ item }) => {
             const isSelected = selected.has(item.id);
             const airDate = formatDate(item.airDateUtc);
+            const still = item.images?.find((i) => i.coverType === 'screenshot')?.remoteUrl;
             const isUnaired = item.airDateUtc ? new Date(item.airDateUtc) > new Date() : false;
             const file = item.hasFile ? files[item.episodeFileId] : undefined;
             const isExpanded = expandedId === item.id;
@@ -249,10 +253,12 @@ export default function SeasonEpisodesScreen() {
                       color={item.monitored ? colors.sonarr : colors.textMuted}
                     />
                   </TouchableOpacity>
+                  {still ? <Image source={{ uri: still }} style={[styles.still, isUnaired && { opacity: 0.5 }]} cachePolicy="memory-disk" /> : <View style={styles.still} />}
                   <View style={styles.rowInfo}>
                     <Text style={styles.rowTitle}>
                       E{item.episodeNumber} · {item.title}
                     </Text>
+                    {airDate && narrow ? <Text style={styles.rowDateUnder}>{airDate}</Text> : null}
                     {isUnaired ? (
                       <Text style={styles.rowStatusUnaired}>Unaired</Text>
                     ) : item.hasFile ? (
@@ -263,7 +269,7 @@ export default function SeasonEpisodesScreen() {
                       <Text style={styles.rowStatusMissing}>Missing</Text>
                     )}
                   </View>
-                  {airDate ? <Text style={styles.rowDate}>{airDate}</Text> : null}
+                  {airDate && !narrow ? <Text style={styles.rowDate}>{airDate}</Text> : null}
                   <TouchableOpacity style={styles.checkbox} onPress={() => toggleSelected(item.id)}>
                     <Ionicons
                       name={isSelected ? 'checkbox' : 'square-outline'}
@@ -275,6 +281,7 @@ export default function SeasonEpisodesScreen() {
 
                 {isExpanded ? (
                   <>
+                    {item.overview ? <Text style={styles.overview}>{item.overview}</Text> : null}
                     <View style={[styles.expandActionRow, !file && styles.expandActionRowNoFile]}>
                       <TouchableOpacity
                         style={styles.expandAction}
@@ -393,12 +400,15 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   checkbox: { padding: 2 },
-  rowInfo: { flex: 1 },
+  rowInfo: { flex: 1, minWidth: 0 },
+  still: { width: 96, aspectRatio: 16 / 9, borderRadius: 6, backgroundColor: colors.surfaceAlt },
+  overview: { color: colors.textSecondary, fontSize: 14, lineHeight: 20, marginHorizontal: 16, marginTop: 4, maxWidth: 900 },
   rowTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: '700' },
   rowStatusUnaired: { color: colors.sonarr, fontSize: 13, fontWeight: '600', marginTop: 2 },
   rowStatusOk: { color: colors.success, fontSize: 13, fontWeight: '600', marginTop: 2 },
   rowStatusMissing: { color: colors.danger, fontSize: 13, fontWeight: '600', marginTop: 2 },
   rowDate: { color: colors.textPrimary, fontSize: 13, fontWeight: '600' },
+  rowDateUnder: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
   monitorButton: { padding: 4 },
   expandActionRow: { flexDirection: 'row', gap: 8, marginHorizontal: 16, marginTop: 8 },
   expandActionRowNoFile: { marginBottom: 16 },

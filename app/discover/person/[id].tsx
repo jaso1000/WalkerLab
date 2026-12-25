@@ -9,6 +9,7 @@ import { DiscoverFilterSheet } from '../../../src/components/DiscoverFilterSheet
 import { useServers } from '../../../src/context/ServersContext';
 import { dedupeById, interleave } from '../../../src/lib/discoverCategories';
 import { buildDiscoverParams, countActiveFilters, DiscoverFilters, EMPTY_FILTERS, SORT_OPTIONS } from '../../../src/lib/discoverFilters';
+import { useGridColumns } from '../../../src/lib/responsive';
 import { useTabBarClearance } from '../../../src/lib/tabBarClearance';
 import { colors } from '../../../src/theme/colors';
 
@@ -79,6 +80,7 @@ function toPersonCredit(item: TmdbMovie | TmdbTv, mediaType: 'movie' | 'tv'): Tm
 
 export default function PersonScreen() {
   const tabBarClearance = useTabBarClearance();
+  const columns = useGridColumns();
   const { id } = useLocalSearchParams<{ id: string }>();
   const personId = Number(id);
   const { servers } = useServers();
@@ -252,7 +254,9 @@ export default function PersonScreen() {
         <FlatList
           data={items}
           keyExtractor={(item) => `${item.media_type}:${item.id}`}
-          numColumns={3}
+          // A new number of columns needs a new list.
+          key={columns}
+          numColumns={columns}
           contentContainerStyle={[styles.grid, { paddingBottom: tabBarClearance }]}
           onEndReachedThreshold={0.5}
           onEndReached={filtersApplied ? loadMore : undefined}
@@ -286,7 +290,7 @@ export default function PersonScreen() {
               </View>
             ) : null
           }
-          renderItem={({ item }) => <CreditCard item={item} />}
+          renderItem={({ item }) => <View style={{ width: `${100 / columns}%` }}><CreditCard item={item} /></View>}
           ListEmptyComponent={!showInitialSpinner ? <Text style={styles.emptyText}>No credits found.</Text> : null}
         />
       )}
@@ -343,7 +347,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   grid: { padding: 12, gap: 4 },
-  card: { flex: 1 / 3, padding: 6 },
+  card: { padding: 6 },
   poster: { width: '100%', aspectRatio: 2 / 3, borderRadius: 8, backgroundColor: colors.surfaceAlt },
   posterPlaceholder: {},
   cardTitle: { color: colors.textPrimary, fontSize: 12, fontWeight: '600', marginTop: 6 },

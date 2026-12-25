@@ -44,6 +44,7 @@ export interface SonarrSeries {
   title: string;
   overview?: string;
   year?: number;
+  certification?: string;
   added?: string;
   status: string;
   monitored: boolean;
@@ -75,6 +76,9 @@ export interface SonarrEpisode {
   seasonNumber: number;
   episodeNumber: number;
   title: string;
+  overview?: string;
+  /** Only when asked for (`getEpisodes` with pictures). */
+  images?: SonarrImage[];
   airDateUtc?: string;
   hasFile: boolean;
   episodeFileId: number;
@@ -326,8 +330,8 @@ export const sonarrApi = {
       },
     }),
 
-  getEpisodes: (config: ServiceConfig, seriesId: number) =>
-    arrFetch<SonarrEpisode[]>(config, '/api/v3/episode', { params: { seriesId: String(seriesId) } }),
+  getEpisodes: (config: ServiceConfig, seriesId: number, pictures = false) =>
+    arrFetch<SonarrEpisode[]>(config, '/api/v3/episode', { params: { seriesId: String(seriesId), ...(pictures ? { includeImages: 'true' } : {}) } }),
 
   // Full-object PUT for one episode (e.g. toggling its monitored state).
   updateEpisode: (config: ServiceConfig, episode: SonarrEpisode) =>

@@ -1,18 +1,6 @@
-import { Ionicons } from '@expo/vector-icons';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Linking,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Linking } from 'react-native';
 import { getCertificateInfo } from '../../modules/tls-trust';
 import { lastfmApi } from '../../src/api/lastfm';
 import { lidarrApi } from '../../src/api/lidarr';
@@ -30,16 +18,17 @@ import { infinidyskApi } from '../../src/api/infinidysk';
 import { tmdbApi, TmdbWatchRegion } from '../../src/api/tmdb';
 import { ServiceConfig, ServiceName } from '../../src/api/types';
 import { ActionSheet } from '../../src/components/ActionSheet';
-import { SwitchRow } from '../../src/components/SelectRow';
+import { PromptModal } from '../../src/components/PromptModal';
+import { ActionButton, ButtonRow, CardBlock, Field, GroupLabel, Hint, ListRow, SettingsPage } from '../../src/components/SettingsKit';
 import { useProfiles } from '../../src/context/ProfilesContext';
 import { useSectionNames } from '../../src/context/SectionNamesContext';
 import { useServers } from '../../src/context/ServersContext';
+import { useServiceEnabled } from '../../src/context/ServiceEnabledContext';
 import { alert } from '../../src/lib/alert';
 import { FALLBACK_WATCH_REGION, getDefaultRegion, setDefaultRegion } from '../../src/lib/preferences';
 import { DEFAULT_SECTION_NAMES } from '../../src/lib/sectionNames';
 import { SERVICE_META } from '../../src/lib/serviceMeta';
 import { DEFAULT_STARTUP_SCREEN, getStartupScreen, setStartupScreen, StartupSectionId } from '../../src/lib/startupScreen';
-import { useTabBarClearance } from '../../src/lib/tabBarClearance';
 import { colors } from '../../src/theme/colors';
 
 // Per-service config page: connection fields, an optional drawer-rename +
@@ -84,7 +73,6 @@ function normalize(config: ServiceConfig): ServiceConfig {
 }
 
 export default function ServiceSettingsScreen() {
-  const tabBarClearance = useTabBarClearance();
   const { service } = useLocalSearchParams<{ service: string }>();
   const meta = SERVICE_META.find((s) => s.name === service);
   const { activeProfileId } = useProfiles();
@@ -124,7 +112,8 @@ export default function ServiceSettingsScreen() {
     setTrustedCertFingerprint(existing?.trustedCertFingerprint ?? '');
   }, [loadedProfileId, activeProfileId, existing]);
   const [testing, setTesting] = useState(false);
-  const [nameValue, setNameValue] = useState(meta?.sectionId ? names[meta.sectionId] : '');
+  const [renaming, setRenaming] = useState(false);
+  const { isEnabled, setEnabled } = useServiceEnabled();
   const [startupId, setStartupId] = useState<StartupSectionId>(DEFAULT_STARTUP_SCREEN);
 
   // TMDB-only: Discover's "Default Region" (Streaming Service row + the
@@ -149,42 +138,14 @@ export default function ServiceSettingsScreen() {
     setRegionSheetOpen(true);
   };
 
-  const scrollRef = useRef<ScrollView>(null);
-  // Each card is a direct child of the ScrollView's content, so its own
-  // onLayout `y` is already a scroll-content-relative offset. Each field's
-  // onLayout `y` is relative to its card. Summing the two gives an absolute
-  // scroll offset without ever needing ref.measureLayout, which crashes
-  // ("must be called with a ref to a native component") on some TextInput
-  // refs under the New Architecture.
-  const nameCardY = useRef(0);
-  const connectionCardY = useRef(0);
-  const fieldY = useRef<Record<string, number>>({});
-
-  // Scrolls a focused field into view above the keyboard - manual since
-  // `KeyboardAvoidingView` alone doesn't guarantee a specific field stays
-  // visible once the keyboard shrinks the viewport.
-  const scrollFieldIntoView = (cardY: React.RefObject<number>, key: string) => {
-    // Wait for the keyboard-driven resize to settle first, otherwise this
-    // scrolls to where the field was before the view shrank.
-    setTimeout(() => {
-      const y = cardY.current + (fieldY.current[key] ?? 0);
-      scrollRef.current?.scrollTo({ y: Math.max(y - 24, 0), animated: true });
-    }, 250);
-  };
-
   useFocusEffect(
     useCallback(() => {
       getStartupScreen(activeProfileId).then(setStartupId).catch((e) => console.error('Failed to load startup screen', e));
     }, [activeProfileId])
   );
 
-  useEffect(() => {
-    if (meta?.sectionId) setNameValue(names[meta.sectionId]);
-  }, [names, meta?.sectionId]);
-
   if (!meta) return null;
 
-  const isCustomName = meta.sectionId ? names[meta.sectionId] !== DEFAULT_SECTION_NAMES[meta.sectionId] : false;
   const isStartup = meta.sectionId === startupId;
   // A service with no URL requirement (TMDB/OMDb) or an optional API key
   // (qBittorrent, when using username/password instead) has a correspondingly
@@ -287,299 +248,89 @@ export default function ServiceSettingsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <View style={styles.topBar}>
-        <TouchableOpacity style={styles.iconButton} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <View style={styles.topBarTitleRow}>
-          <Ionicons name={meta.icon} size={18} color={meta.tint} />
-          <Text style={styles.topBarTitle}>{meta.label}</Text>
-        </View>
-        <View style={{ width: 38 }} />
-      </View>
+    <SettingsPage title={meta.label}>
+      <Hint>{meta.description}</Hint>
+      <CardBlock>
+        <ListRow label={`Use ${meta.label}`} detail="In this profile" toggle={isEnabled(meta.name)} onPress={() => setEnabled(meta.name, !isEnabled(meta.name))} />
+      </CardBlock>
 
-      <KeyboardAvoidingView
-        style={styles.keyboardAvoider}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 60 : 0}
-      >
-        <ScrollView
-          ref={scrollRef}
-          contentContainerStyle={[styles.container, { paddingBottom: tabBarClearance }]}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Text style={styles.description}>{meta.description}</Text>
+      <GroupLabel>CONNECTION</GroupLabel>
+      {meta.requiresUrl ? <Field label="Server URL" value={baseUrl} onChangeText={setBaseUrl} placeholder={meta.placeholder} keyboardType="url" /> : null}
+      {meta.urlExamples?.length ? <Hint>{[meta.urlTemplate, `For example: ${meta.urlExamples.join(', ')}`].filter(Boolean).join('\n')}</Hint> : null}
+      {meta.usesCredentials ? (
+        <>
+          <Field label="Username" value={username} onChangeText={setUsername} placeholder="Username" />
+          <Field label="Password" value={password} onChangeText={setPassword} placeholder={existing?.hasPassword ? 'Currently set — leave blank to keep' : 'Password'} secureTextEntry />
+        </>
+      ) : null}
+      <Field
+        label={meta.usesCredentials ? 'API key (optional)' : 'API key'}
+        value={apiKey}
+        onChangeText={setApiKey}
+        placeholder={existing?.hasApiKey ? 'Currently set — leave blank to keep' : 'API key'}
+        secureTextEntry
+      />
+      {meta.usesCredentials ? (
+        <Hint>{`Only needed if ${meta.label} sits behind a reverse proxy that takes a bearer token instead. Leave blank to use the username and password.`}</Hint>
+      ) : null}
+      {meta.signupUrl ? <ActionButton label="Get a free key" icon="open-outline" onPress={() => void Linking.openURL(meta.signupUrl!)} /> : null}
+      {meta.supportsCertTrust && trustedCertFingerprint ? (
+        <CardBlock>
+          <ListRow label="Trusting this server's certificate" detail={trustedCertFingerprint} value="Forget" icon="shield-checkmark-outline" tint={colors.success} chevron={false} onPress={() => setTrustedCertFingerprint('')} />
+        </CardBlock>
+      ) : null}
+      <ButtonRow>
+        <ActionButton label="Test" icon="pulse-outline" busy={testing} disabled={!canSubmit} onPress={() => void testConnection()} />
+        <ActionButton label="Save" icon="checkmark" primary disabled={!canSubmit} onPress={() => void saveConnection()} />
+      </ButtonRow>
 
-          {meta.sectionId ? (
-            <View style={styles.card} onLayout={(e) => (nameCardY.current = e.nativeEvent.layout.y)}>
-              <Text style={styles.sectionLabel}>MENU NAME</Text>
-              <View style={styles.nameRowHeader}>
-                <Text style={styles.fieldLabel}>Rename in drawer &amp; header</Text>
-                {isCustomName ? (
-                  <TouchableOpacity onPress={() => resetName(meta.sectionId!)}>
-                    <Text style={[styles.resetLink, { color: meta.tint }]}>Reset</Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-              <TextInput
-                style={styles.input}
-                value={nameValue}
-                onChangeText={setNameValue}
-                onLayout={(e) => (fieldY.current.rename = e.nativeEvent.layout.y)}
-                onFocus={() => scrollFieldIntoView(nameCardY, 'rename')}
-                onBlur={() => setName(meta.sectionId!, nameValue)}
-                placeholder={DEFAULT_SECTION_NAMES[meta.sectionId]}
-                placeholderTextColor={colors.textMuted}
-                autoCapitalize="words"
-              />
+      {meta.name === 'tmdb' ? (
+        <>
+          <GroupLabel>REGION</GroupLabel>
+          <CardBlock>
+            <ListRow label="Your region" detail="For Discover's streaming services" value={regionName} onPress={openRegionPicker} />
+          </CardBlock>
+        </>
+      ) : null}
 
-              <SwitchRow label="Open this on app launch" value={isStartup} onChange={toggleStartup} tint={meta.tint} />
-            </View>
-          ) : null}
-
-          {meta.urlExamples?.length ? (
-            <View style={styles.card}>
-              <Text style={styles.sectionLabel}>COMMON URLS &amp; PORTS</Text>
-              {/* The template goes first, tinted in the service's own color so
-                  it reads as the pattern rather than a fourth literal example,
-                  then the worked examples follow underneath it. */}
-              {meta.urlTemplate ? (
-                <>
-                  <Text style={[styles.templateText, { color: meta.tint }]}>{meta.urlTemplate}</Text>
-                  <Text style={styles.templateHint}>For example:</Text>
-                </>
-              ) : null}
-              {meta.urlExamples.map((example) => (
-                <Text key={example} style={styles.exampleText}>
-                  {example}
-                </Text>
-              ))}
-            </View>
-          ) : null}
-
-          <View style={styles.card} onLayout={(e) => (connectionCardY.current = e.nativeEvent.layout.y)}>
-            <Text style={styles.sectionLabel}>CONNECTION SETTINGS</Text>
-
-            {meta.requiresUrl ? (
-              <>
-                <Text style={styles.fieldLabel}>Server URL</Text>
-                <TextInput
-                  style={styles.input}
-                  value={baseUrl}
-                  onChangeText={setBaseUrl}
-                  onLayout={(e) => (fieldY.current.baseUrl = e.nativeEvent.layout.y)}
-                  onFocus={() => scrollFieldIntoView(connectionCardY, 'baseUrl')}
-                  placeholder={meta.placeholder}
-                  placeholderTextColor={colors.textMuted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="off"
-                  keyboardType="url"
-                />
-              </>
-            ) : null}
-
-            {meta.usesCredentials ? (
-              <>
-                <Text style={styles.fieldLabel}>Username</Text>
-                <TextInput
-                  style={styles.input}
-                  value={username}
-                  onChangeText={setUsername}
-                  onLayout={(e) => (fieldY.current.username = e.nativeEvent.layout.y)}
-                  onFocus={() => scrollFieldIntoView(connectionCardY, 'username')}
-                  placeholder="Username"
-                  placeholderTextColor={colors.textMuted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="off"
-                />
-
-                <Text style={styles.fieldLabel}>Password</Text>
-                <TextInput
-                  style={styles.input}
-                  value={password}
-                  onChangeText={setPassword}
-                  onLayout={(e) => (fieldY.current.password = e.nativeEvent.layout.y)}
-                  onFocus={() => scrollFieldIntoView(connectionCardY, 'password')}
-                  placeholder={existing?.hasPassword ? 'Currently set — leave blank to keep' : 'Password'}
-                  placeholderTextColor={colors.textMuted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="off"
-                  secureTextEntry
-                />
-              </>
-            ) : null}
-
-            {meta.signupUrl ? (
-              <TouchableOpacity style={styles.signupLink} onPress={() => Linking.openURL(meta.signupUrl!)}>
-                <Text style={[styles.signupLinkText, { color: meta.tint }]}>Don&apos;t have a key? Get a free one</Text>
-                <Ionicons name="open-outline" size={14} color={meta.tint} />
-              </TouchableOpacity>
-            ) : null}
-
-            <Text style={styles.fieldLabel}>{meta.usesCredentials ? 'API Key (optional)' : 'API Key'}</Text>
-            {meta.usesCredentials ? (
-              <Text style={styles.fieldHint}>
-                Only needed if {meta.label} sits behind a reverse proxy that authenticates with a bearer token instead
-                — leave blank to use the username and password above.
-              </Text>
-            ) : null}
-            <TextInput
-              style={styles.input}
-              value={apiKey}
-              onChangeText={setApiKey}
-              onLayout={(e) => (fieldY.current.apiKey = e.nativeEvent.layout.y)}
-              onFocus={() => scrollFieldIntoView(connectionCardY, 'apiKey')}
-              placeholder={existing?.hasApiKey ? 'Currently set — leave blank to keep' : 'API key'}
-              placeholderTextColor={colors.textMuted}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="off"
-              secureTextEntry
-            />
-
-            {meta.supportsCertTrust && trustedCertFingerprint ? (
-              <View style={styles.certTrustRow}>
-                <View style={styles.certTrustTextGroup}>
-                  <Text style={styles.certTrustLabel}>Trusting this server's certificate</Text>
-                  <Text style={styles.certTrustFingerprint} numberOfLines={1}>
-                    {trustedCertFingerprint}
-                  </Text>
-                </View>
-                <TouchableOpacity onPress={() => setTrustedCertFingerprint('')}>
-                  <Text style={[styles.resetLink, { color: colors.danger }]}>Forget</Text>
-                </TouchableOpacity>
-              </View>
-            ) : null}
-
-            <View style={styles.buttonRow}>
-              <TouchableOpacity
-                style={[styles.button, styles.testButton, !canSubmit && styles.buttonDisabled]}
-                onPress={testConnection}
-                disabled={testing || !canSubmit}
-              >
-                <Text style={styles.testButtonText}>{testing ? 'Testing…' : 'Test Connection'}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.button, { backgroundColor: meta.tint }, !canSubmit && styles.buttonDisabled]}
-                onPress={saveConnection}
-                disabled={!canSubmit}
-              >
-                <Text
-                  style={[
-                    styles.saveButtonText,
-                    { color: meta.tint === colors.accent || meta.tint === colors.sabnzbd ? '#1A1300' : colors.textPrimary },
-                  ]}
-                >
-                  Save
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {meta.name === 'tmdb' ? (
-            <View style={styles.card}>
-              <Text style={styles.sectionLabel}>DISCOVER PREFERENCES</Text>
-              <Text style={styles.fieldLabel}>Default Region</Text>
-              <Text style={styles.fieldHint}>
-                Used for Discover's Streaming Service row and the filter panel's watch-provider search, whenever a
-                screen hasn&apos;t had a one-off region picked for it.
-              </Text>
-              <TouchableOpacity style={styles.regionField} onPress={openRegionPicker}>
-                <Text style={styles.regionFieldText}>{regionName}</Text>
-                <Ionicons name="chevron-down" size={16} color={colors.textSecondary} />
-              </TouchableOpacity>
-            </View>
-          ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
+      {meta.sectionId ? (
+        <>
+          <GroupLabel>SECTION</GroupLabel>
+          <CardBlock>
+            <ListRow label="Name in the nav bar" value={names[meta.sectionId]} onPress={() => setRenaming(true)} />
+            <ListRow label="Open when the app starts" toggle={isStartup} onPress={() => toggleStartup(!isStartup)} />
+          </CardBlock>
+          <PromptModal
+            visible={renaming}
+            title={`Rename ${DEFAULT_SECTION_NAMES[meta.sectionId]}`}
+            initialValue={names[meta.sectionId]}
+            placeholder={DEFAULT_SECTION_NAMES[meta.sectionId]}
+            confirmLabel="Save"
+            onCancel={() => setRenaming(false)}
+            onConfirm={(name) => {
+              if (name.trim()) setName(meta.sectionId!, name.trim());
+              else resetName(meta.sectionId!);
+              setRenaming(false);
+            }}
+          />
+        </>
+      ) : null}
 
       <ActionSheet
         visible={regionSheetOpen}
-        title="Default Region"
+        title="Your region"
         onClose={() => setRegionSheetOpen(false)}
         options={[...regionOptions]
           .sort((a, b) => a.english_name.localeCompare(b.english_name))
           .map((r) => ({
             label: r.english_name,
+            selected: r.iso_3166_1 === defaultRegionCode,
             onPress: () => {
               setDefaultRegionCode(r.iso_3166_1);
               setDefaultRegion(r.iso_3166_1);
             },
           }))}
       />
-    </SafeAreaView>
+    </SettingsPage>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, paddingVertical: 8 },
-  iconButton: { padding: 8, width: 38 },
-  topBarTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  topBarTitle: { color: colors.textPrimary, fontWeight: '700', fontSize: 17 },
-  keyboardAvoider: { flex: 1 },
-  container: { padding: 16, paddingBottom: 140, gap: 14 },
-  description: { color: colors.textSecondary, fontSize: 14, lineHeight: 20 },
-  card: { backgroundColor: colors.surface, borderRadius: 14, padding: 16, gap: 4 },
-  sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    marginBottom: 8,
-  },
-  nameRowHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  resetLink: { fontSize: 12, fontWeight: '700' },
-  fieldLabel: { fontSize: 13, color: colors.textSecondary, marginTop: 8, marginBottom: 4 },
-  fieldHint: { fontSize: 12, color: colors.textMuted, marginBottom: 6, lineHeight: 16 },
-  // Slightly larger than the examples below it and tinted inline per service -
-  // this is the line users are meant to read as "fill in your own values".
-  templateText: { fontSize: 14, fontWeight: '600', marginBottom: 8, fontFamily: 'monospace' },
-  templateHint: { fontSize: 12, color: colors.textMuted, marginBottom: 6 },
-  exampleText: { color: colors.textPrimary, fontSize: 13, marginBottom: 6, fontFamily: 'monospace' },
-  signupLink: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
-  signupLinkText: { color: colors.accent, fontSize: 13, fontWeight: '600' },
-  input: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    borderRadius: 8,
-    padding: 10,
-    backgroundColor: colors.surfaceAlt,
-    color: colors.textPrimary,
-    // 16px avoids iOS Safari's auto-zoom-on-focus for small inputs - see movies.tsx.
-    fontSize: 16,
-  },
-  certTrustRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginTop: 14,
-    padding: 10,
-    borderRadius: 8,
-    backgroundColor: colors.surfaceAlt,
-  },
-  certTrustTextGroup: { flex: 1, gap: 2 },
-  certTrustLabel: { color: colors.textPrimary, fontSize: 13, fontWeight: '600' },
-  certTrustFingerprint: { color: colors.textMuted, fontSize: 11, fontFamily: 'monospace' },
-  buttonRow: { flexDirection: 'row', gap: 12, marginTop: 14 },
-  button: { flex: 1, borderRadius: 8, padding: 12, alignItems: 'center' },
-  testButton: { backgroundColor: colors.surfaceAlt },
-  testButtonText: { color: colors.textPrimary, fontWeight: '600' },
-  saveButtonText: { fontWeight: '700' },
-  buttonDisabled: { opacity: 0.5 },
-  regionField: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    marginTop: 4,
-  },
-  regionFieldText: { color: colors.textPrimary, fontSize: 14, fontWeight: '600' },
-});

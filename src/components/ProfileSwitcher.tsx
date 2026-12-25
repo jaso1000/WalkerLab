@@ -17,11 +17,12 @@ export function ProfileSwitcher({ visible, onClose }: { visible: boolean; onClos
 
   const options: ActionSheetOption[] = [
     ...profiles.map((profile) => ({
-      label: profile.id === activeProfile.id ? `✓  ${profile.name}` : profile.name,
+      label: profile.name,
+      selected: profile.id === activeProfile.id,
       onPress: () => switchProfile(profile.id).catch((e) => alert('Failed to switch profile', e instanceof Error ? e.message : 'Unknown error')),
     })),
-    { label: 'Add New Profile…', onPress: () => setAddProfileOpen(true) },
-    { label: 'Manage Profiles…', onPress: () => router.push('/profiles') },
+    { label: 'Add New Profile…', icon: 'add-circle-outline', onPress: () => setAddProfileOpen(true) },
+    { label: 'Manage Profiles…', icon: 'settings-outline', onPress: () => router.push('/profiles') },
   ];
 
   return (

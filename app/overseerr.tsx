@@ -512,7 +512,7 @@ const styles = StyleSheet.create({
   filterChip: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
-    borderRadius: 20,
+    borderRadius: 8,
     paddingVertical: 6,
     paddingHorizontal: 14,
     backgroundColor: colors.surface,

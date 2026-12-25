@@ -1,13 +1,10 @@
 // Web-only "change your own password" dialog, reached from Settings -
-// changes whichever account is currently logged in, admin or not. Mirrors
-// PromptModal.tsx's dialog styling, but needs three fields (current/new/
-// confirm) rather than PromptModal's single-field shape, so it's its own
-// small component instead of a chain of PromptModal prompts.
+// changes whichever account is currently logged in, admin or not. Three fields,
+// so it's its own form rather than a PromptModal.
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { apiFetch } from '../lib/backendApi';
 import { alert } from '../lib/alert';
-import { colors } from '../theme/colors';
+import { Sheet, SheetButton, SheetForm, SheetInput } from './Sheet';
 
 export function ChangePasswordModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -50,71 +47,13 @@ export function ChangePasswordModal({ visible, onClose }: { visible: boolean; on
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
-      <Pressable style={styles.backdrop} onPress={close}>
-        <Pressable style={styles.dialog} onPress={(e) => e.stopPropagation()}>
-          <Text style={styles.title}>Change Password</Text>
-          <TextInput
-            style={styles.input}
-            value={currentPassword}
-            onChangeText={setCurrentPassword}
-            placeholder="Current password"
-            placeholderTextColor={colors.textMuted}
-            secureTextEntry
-            autoCapitalize="none"
-            autoComplete="off"
-            autoFocus
-          />
-          <TextInput
-            style={styles.input}
-            value={newPassword}
-            onChangeText={setNewPassword}
-            placeholder="New password (min. 8 characters)"
-            placeholderTextColor={colors.textMuted}
-            secureTextEntry
-            autoCapitalize="none"
-            autoComplete="off"
-          />
-          <TextInput
-            style={styles.input}
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-            placeholder="Confirm new password"
-            placeholderTextColor={colors.textMuted}
-            secureTextEntry
-            autoCapitalize="none"
-            autoComplete="off"
-            onSubmitEditing={submit}
-          />
-          <View style={styles.buttonRow}>
-            <Pressable onPress={close} disabled={submitting}>
-              <Text style={styles.cancelText}>Cancel</Text>
-            </Pressable>
-            <Pressable onPress={submit} disabled={submitting}>
-              {submitting ? <ActivityIndicator color={colors.brand} /> : <Text style={styles.confirmText}>Save</Text>}
-            </Pressable>
-          </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
+    <Sheet visible={visible} onClose={close}>
+      <SheetForm title="Change password">
+        <SheetInput value={currentPassword} onChangeText={setCurrentPassword} placeholder="Current password" secureTextEntry autoCapitalize="none" autoComplete="off" autoFocus />
+        <SheetInput value={newPassword} onChangeText={setNewPassword} placeholder="New password (min. 8 characters)" secureTextEntry autoCapitalize="none" autoComplete="off" />
+        <SheetInput value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Confirm new password" secureTextEntry autoCapitalize="none" autoComplete="off" onSubmitEditing={submit} />
+        <SheetButton label="Save" busy={submitting} onPress={() => void submit()} />
+      </SheetForm>
+    </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  dialog: { backgroundColor: colors.surface, borderRadius: 14, padding: 20, width: '100%', maxWidth: 340, gap: 12 },
-  title: { color: colors.textPrimary, fontSize: 17, fontWeight: '700' },
-  input: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    borderRadius: 8,
-    padding: 10,
-    backgroundColor: colors.surfaceAlt,
-    color: colors.textPrimary,
-    // 16px avoids iOS Safari's auto-zoom-on-focus for small inputs - see movies.tsx.
-    fontSize: 16,
-  },
-  buttonRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 20, alignItems: 'center' },
-  cancelText: { color: colors.textSecondary, fontSize: 14, fontWeight: '700' },
-  confirmText: { color: colors.brand, fontSize: 14, fontWeight: '700' },
-});

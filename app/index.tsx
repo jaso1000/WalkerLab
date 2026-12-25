@@ -32,6 +32,7 @@ import { ActionSheet, ActionSheetOption } from '../src/components/ActionSheet';
 import { Badge } from '../src/components/Badge';
 import { isStreamedTitle, useStreamingEnabled } from '../src/lib/streaming';
 import { RatingBadges } from '../src/components/RatingBadges';
+import { ListLetters, scrollNear, STRIP_FROM, STRIP_WIDTH } from '../src/components/LetterStrip';
 import { NotConfigured } from '../src/components/NotConfigured';
 import { ServerPanel } from '../src/components/ServerPanel';
 import { SortMenu } from '../src/components/SortMenu';
@@ -73,6 +74,7 @@ const TABS = ['All', 'Missing', 'Upcoming', 'Activity', 'History', 'Server'] as 
 // card design (poster + badges + rating) after profiling a real scroll-jank
 // regression - see PLAN.md's "TV Shows/Movies scroll-jank investigation".
 const LIST_PERF_PROPS = { initialNumToRender: 8, maxToRenderPerBatch: 4, windowSize: 5 };
+const nameOf = (x: SonarrSeries) => x.title;
 const PREFS_SCOPE = 'sonarr';
 
 const SORT_FIELDS = [
@@ -208,6 +210,10 @@ export default function SeriesScreen() {
   const width = useContentWidth();
   const columns = useColumns();
   const scrollRef = useRef<ScrollView>(null);
+  const allList = useRef<SectionList<SonarrSeries[], { title: string; count: number }>>(null);
+  const missingList = useRef<SectionList<SonarrSeries[], { title: string; count: number }>>(null);
+  const allListNear = useMemo(() => scrollNear(allList), []);
+  const missingListNear = useMemo(() => scrollNear(missingList), []);
   const tabBarClearance = useTabBarClearance();
   const scrollX = useSharedValue(0);
   const onPagerScroll = useAnimatedScrollHandler((event) => {
@@ -500,6 +506,8 @@ export default function SeriesScreen() {
   // untitled section. A collapsed section's `data` is emptied (not the
   // section itself removed) so its header still renders with a chevron to
   // re-expand it.
+  // The A to Z strip: only for a list in title order, and long enough to need it.
+  const letters = (n: number) => sortKey === 'title' && n >= STRIP_FROM;
   const groupable = groupHeadersEnabled && GROUPABLE_KEYS.includes(sortKey);
   const allSections = useMemo(() => {
     const raw = groupable ? groupConsecutive(sorted, (item) => groupLabel(item, sortKey, profiles)) : [{ title: '', data: sorted }];
@@ -730,10 +738,13 @@ export default function SeriesScreen() {
         >
         <View style={[styles.page, { width }]}>
           <SectionList
+            ref={allList}
+            showsVerticalScrollIndicator={!letters(sorted.length)}
+            onScrollToIndexFailed={allListNear}
             sections={chunkedAllSections}
             keyExtractor={rowKey}
             refreshControl={<RefreshControl tintColor={colors.sonarr} refreshing={loading} onRefresh={loadLibrary} />}
-            contentContainerStyle={[sorted.length === 0 ? styles.emptyContainer : styles.list, { paddingBottom: tabBarClearance }]}
+            contentContainerStyle={[sorted.length === 0 ? styles.emptyContainer : styles.list, { paddingBottom: tabBarClearance }, letters(sorted.length) && { paddingRight: STRIP_WIDTH + 6 }]}
             ListEmptyComponent={!loading ? <Text style={styles.empty}>{error ?? 'No series found'}</Text> : null}
             renderSectionHeader={({ section }) =>
               section.title ? (
@@ -762,13 +773,17 @@ export default function SeriesScreen() {
             )}
             {...LIST_PERF_PROPS}
           />
+          {letters(sorted.length) ? <ListLetters list={allList} sections={chunkedAllSections} nameOf={nameOf} bottom={tabBarClearance} /> : null}
         </View>
         <View style={[styles.page, { width }]}>
           <SectionList
+            ref={missingList}
+            showsVerticalScrollIndicator={!letters(missing.length)}
+            onScrollToIndexFailed={missingListNear}
             sections={chunkedMissingSections}
             keyExtractor={rowKey}
             refreshControl={<RefreshControl tintColor={colors.sonarr} refreshing={loading} onRefresh={loadLibrary} />}
-            contentContainerStyle={[missing.length === 0 ? styles.emptyContainer : styles.list, { paddingBottom: tabBarClearance }]}
+            contentContainerStyle={[missing.length === 0 ? styles.emptyContainer : styles.list, { paddingBottom: tabBarClearance }, letters(missing.length) && { paddingRight: STRIP_WIDTH + 6 }]}
             ListEmptyComponent={!loading ? <Text style={styles.empty}>Nothing missing</Text> : null}
             renderSectionHeader={({ section }) =>
               section.title ? (
@@ -797,6 +812,7 @@ export default function SeriesScreen() {
             )}
             {...LIST_PERF_PROPS}
           />
+          {letters(missing.length) ? <ListLetters list={missingList} sections={chunkedMissingSections} nameOf={nameOf} bottom={tabBarClearance} /> : null}
         </View>
         <View style={[styles.page, { width }]}>
           <SectionList
@@ -1016,9 +1032,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 24,
+    borderRadius: 10,
+    backgroundColor: colors.surface,
     paddingHorizontal: 16,
     height: 48,
   },
@@ -1027,7 +1042,7 @@ const styles = StyleSheet.create({
   addButton: {
     width: 48,
     height: 48,
-    borderRadius: 24,
+    borderRadius: 10,
     backgroundColor: colors.sonarr,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1048,9 +1063,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     alignSelf: 'flex-start',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    borderRadius: 22,
+    borderRadius: 10,
+    backgroundColor: colors.surface,
     paddingHorizontal: 16,
     paddingVertical: 10,
     marginHorizontal: 16,

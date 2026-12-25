@@ -27,12 +27,14 @@ import {
 import { ActionSheet, ActionSheetOption } from '../../../src/components/ActionSheet';
 import { Badge } from '../../../src/components/Badge';
 import { CastCrewSection } from '../../../src/components/CastCrewSection';
+import { PageButton, PageButtons } from '../../../src/components/PageButton';
 import { ReviewSources } from '../../../src/components/ReviewSources';
 import { StreamingProviders, streamingProviders } from '../../../src/components/StreamingProviders';
 import { TagList } from '../../../src/components/TagList';
 import { useServers } from '../../../src/context/ServersContext';
 import { isStreamedTitle, useArrTags } from '../../../src/lib/streaming';
 import { alert } from '../../../src/lib/alert';
+import { rated } from '../../../src/lib/contentRating';
 import { deletedLibrary } from '../../../src/lib/deletedLibrary';
 import { formatBytes, formatDate, seriesStatusTone, titleCase } from '../../../src/lib/format';
 import { FALLBACK_WATCH_REGION, getDefaultRegion } from '../../../src/lib/preferences';
@@ -272,19 +274,17 @@ export default function SeriesDetailScreen() {
     }
   };
 
-  // Builds the per-season "..." action sheet. "Season cleanup" is
-  // implemented as just another search trigger (`searchSeason`) - there's
-  // no dedicated Sonarr endpoint for a true file-cleanup pass, see Known
-  // gaps in PLAN.md.
+  // The per-season "..." menu.
   const openSeasonMenu = (seasonNumber: number) => {
     const label = `Season ${seasonNumber}`;
     const isMonitored = series?.seasons?.find((s) => s.seasonNumber === seasonNumber)?.monitored ?? true;
     setMenu({
       title: label,
       options: [
-        { label: 'Automatic season search', onPress: () => searchSeason(seasonNumber, label) },
+        { label: 'Automatic season search', icon: 'flash-outline', onPress: () => searchSeason(seasonNumber, label) },
         {
-          label: 'Manual season search',
+          label: 'Interactive season search',
+          icon: 'list-outline',
           onPress: () => {
             const searchTitle = series ? `${series.title} · ${label}` : label;
             router.push(
@@ -292,31 +292,35 @@ export default function SeriesDetailScreen() {
             );
           },
         },
-        { label: 'Delete all episode files', destructive: true, onPress: () => deleteFiles(seasonNumber, label) },
-        { label: isMonitored ? 'Stop monitoring' : 'Start monitoring', onPress: () => toggleSeasonMonitored(seasonNumber) },
-        { label: 'Season cleanup', onPress: () => searchSeason(seasonNumber, label) },
+        { label: 'Delete all episode files', icon: 'trash-outline', destructive: true, onPress: () => deleteFiles(seasonNumber, label) },
+        { label: isMonitored ? 'Stop monitoring' : 'Start monitoring', icon: isMonitored ? 'bookmark' : 'bookmark-outline', onPress: () => toggleSeasonMonitored(seasonNumber) },
       ],
     });
   };
 
-  // Builds the series-level "..." action sheet - same shape as
-  // `openSeasonMenu` but scoped to the whole series.
+  const openSearchMenu = () => {
+    if (!series) return;
+    setMenu({
+      title: 'Search',
+      options: [
+        { label: 'Automatic search', detail: 'Sonarr picks the releases', icon: 'flash-outline', onPress: searchWholeSeries },
+        {
+          label: 'Interactive search',
+          detail: 'Choose the release yourself',
+          icon: 'list-outline',
+          onPress: () => router.push(`/series/${seriesId}/releases?title=${encodeURIComponent(series.title)}`),
+        },
+      ],
+    });
+  };
+
   const openSeriesMenu = () => {
     if (!series) return;
     setMenu({
       title: series.title,
       options: [
-        { label: 'Automatic series search', onPress: searchWholeSeries },
-        {
-          label: 'Manual series search',
-          onPress: () => router.push(`/series/${seriesId}/releases?title=${encodeURIComponent(series.title)}`),
-        },
-        { label: 'Delete all episode files', destructive: true, onPress: () => deleteFiles('all', 'the whole series') },
-        {
-          label: series.monitored ? 'Stop monitoring series' : 'Start monitoring series',
-          onPress: toggleSeriesMonitored,
-        },
-        { label: 'Series cleanup', onPress: searchWholeSeries },
+        { label: 'Delete all episode files', detail: 'Keeps the show in your library', icon: 'document-outline', destructive: true, onPress: () => deleteFiles('all', 'the whole series') },
+        { label: 'Remove from library', icon: 'trash-outline', destructive: true, onPress: removeFromLibrary },
       ],
     });
   };
@@ -410,6 +414,7 @@ export default function SeriesDetailScreen() {
   const rtRating = omdbRatings?.rottenTomatoes;
   const qualityMenuOptions: ActionSheetOption[] = profiles.map((p) => ({
     label: p.name,
+    selected: p.id === series?.qualityProfileId,
     onPress: () => setQualityProfile(p.id),
   }));
   // "Premieres" only reads correctly for a series that hasn't aired anything
@@ -429,9 +434,6 @@ export default function SeriesDetailScreen() {
           <SafeAreaView edges={['top']} style={styles.heroTopBar}>
             <TouchableOpacity style={styles.circleButton} onPress={() => router.back()}>
               <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.circleButton} onPress={removeFromLibrary} disabled={busy}>
-              <Ionicons name="trash" size={20} color={colors.textPrimary} />
             </TouchableOpacity>
           </SafeAreaView>
           <View style={styles.heroBottom}>
@@ -453,7 +455,7 @@ export default function SeriesDetailScreen() {
             <View style={styles.heroInfo}>
               <Text style={styles.title}>{series.title}</Text>
               <View style={styles.statusRow}>
-                <Text style={styles.meta}>{[series.year, series.network].filter(Boolean).join(' · ')}</Text>
+                <Text style={styles.meta}>{[series.year, rated(series.certification), series.network, totalSize ? formatBytes(totalSize) : null].filter(Boolean).join(' · ')}</Text>
                 {series.status ? <Badge label={titleCase(series.status)} tone={seriesStatusTone(series.status)} /> : null}
                 {isStreamedTitle(series, arrTags) ? <Badge label="Streaming" tone="info" /> : null}
               </View>
@@ -472,29 +474,12 @@ export default function SeriesDetailScreen() {
           </View>
         </ImageBackground>
 
-        <View style={styles.actionRow}>
-          <TouchableOpacity style={styles.actionChip} onPress={toggleSeriesMonitored}>
-            <Ionicons name={series.monitored ? 'bookmark' : 'bookmark-outline'} size={18} color={colors.sonarr} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.actionChip, styles.actionChipWide]}
-            onPress={() => setQualityMenuOpen(true)}
-            disabled={profiles.length === 0}
-          >
-            <Text style={styles.actionChipText}>{profileName ?? 'Quality'}</Text>
-          </TouchableOpacity>
-          {totalSize ? (
-            <View style={[styles.actionChip, styles.actionChipWide]}>
-              <Text style={styles.actionChipText}>{formatBytes(totalSize)}</Text>
-            </View>
-          ) : null}
-          <TouchableOpacity style={styles.actionChip} onPress={searchWholeSeries} disabled={busy}>
-            <Ionicons name="search" size={18} color={colors.textPrimary} />
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.actionChip} onPress={openSeriesMenu} disabled={busy}>
-            <Ionicons name="ellipsis-vertical" size={18} color={colors.textPrimary} />
-          </TouchableOpacity>
-        </View>
+        <PageButtons>
+          <PageButton label="Monitor" full={series.monitored ? 'Monitored' : 'Not monitored'} icon={series.monitored ? 'bookmark' : 'bookmark-outline'} tint={colors.sonarr} onPress={toggleSeriesMonitored} />
+          <PageButton label={profileName ?? 'Quality'} icon="options-outline" onPress={() => setQualityMenuOpen(true)} />
+          <PageButton label="Search" icon="search" busy={busy} onPress={openSearchMenu} />
+          <PageButton label="More" icon="ellipsis-horizontal" onPress={openSeriesMenu} />
+        </PageButtons>
 
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Seasons</Text>
@@ -619,19 +604,6 @@ const styles = StyleSheet.create({
   // Tinted rather than `textSecondary` so the date reads as an answer to the
   // status badge directly above it instead of blending into the genre line.
   airingMeta: { fontSize: 13, fontWeight: '600', color: colors.sonarr },
-  actionRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginTop: 14 },
-  actionChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: 10,
-    height: 44,
-    minWidth: 44,
-    paddingHorizontal: 12,
-  },
-  actionChipWide: { flex: 1 },
-  actionChipText: { color: colors.textPrimary, fontWeight: '700' },
   card: { backgroundColor: colors.surface, borderRadius: 14, padding: 16, margin: 16, marginTop: 14, gap: 4 },
   sectionTitle: { color: colors.textPrimary, fontWeight: '700', fontSize: 15, marginBottom: 6 },
   seasonRow: {

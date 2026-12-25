@@ -1,11 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator } from 'react-native';
+import { ActionButton, ButtonRow, CardBlock, Field, GroupLabel, Hint, ListRow, SettingsPage } from '../../src/components/SettingsKit';
 import { useAuth } from '../../src/context/AuthContext';
-import { alert } from '../../src/lib/alert';
-import { useTabBarClearance } from '../../src/lib/tabBarClearance';
+import { alert, menu } from '../../src/lib/alert';
 import { AppUser, createUser, deleteUser, listUsers } from '../../src/lib/users';
 import { colors } from '../../src/theme/colors';
 
@@ -16,7 +14,6 @@ import { colors } from '../../src/theme/colors';
 // against someone directly navigating to /settings/users, not the primary
 // gate (the server enforces this too, on every request, via requireAdmin).
 export default function ManageUsersScreen() {
-  const tabBarClearance = useTabBarClearance();
   const { role } = useAuth();
 
   const [users, setUsers] = useState<AppUser[]>([]);
@@ -89,167 +86,49 @@ export default function ManageUsersScreen() {
 
   if (role !== 'admin') {
     return (
-      <SafeAreaView style={styles.screen} edges={['top']}>
-        <View style={styles.topBar}>
-          <TouchableOpacity style={styles.iconButton} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
-          </TouchableOpacity>
-          <Text style={styles.topBarTitle}>Manage Users</Text>
-          <View style={{ width: 38 }} />
-        </View>
-        <View style={styles.center}>
-          <Text style={styles.emptyText}>Only the admin account can manage users.</Text>
-        </View>
-      </SafeAreaView>
+      <SettingsPage title="Manage Users">
+        <Hint>Only the admin account can manage users.</Hint>
+      </SettingsPage>
     );
   }
 
+  const closeForm = () => {
+    setAddOpen(false);
+    setNewUsername('');
+    setNewPassword('');
+    setNewPasswordConfirm('');
+  };
+
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <View style={styles.topBar}>
-        <TouchableOpacity style={styles.iconButton} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.topBarTitle}>Manage Users</Text>
-        <View style={{ width: 38 }} />
-      </View>
-
-      <ScrollView contentContainerStyle={[styles.container, { paddingBottom: tabBarClearance }]}>
-        <Text style={styles.sectionLabel}>USERS</Text>
-        <View style={styles.card}>
-          {loading ? (
-            <ActivityIndicator color={colors.brand} />
-          ) : (
-            users.map((user, i) => (
-              <View key={user.id} style={[styles.userRow, i > 0 && styles.userRowDivider]}>
-                <View style={styles.userRowMain}>
-                  <Text style={styles.userName} numberOfLines={1}>
-                    {user.username}
-                  </Text>
-                  {user.role === 'admin' ? (
-                    <View style={styles.adminBadge}>
-                      <Text style={styles.adminBadgeText}>ADMIN</Text>
-                    </View>
-                  ) : null}
-                </View>
-                {user.role !== 'admin' ? (
-                  <TouchableOpacity style={styles.rowIconButton} onPress={() => confirmDelete(user)}>
-                    <Ionicons name="trash-outline" size={18} color={colors.danger} />
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            ))
+    <SettingsPage title="Manage Users">
+      <Hint>Each user signs in with their own password and has their own profiles. Nothing is shared between accounts.</Hint>
+      {loading ? (
+        <ActivityIndicator color={colors.brand} />
+      ) : (
+        <CardBlock>
+          {users.map((u) =>
+            u.role === 'admin' ? (
+              <ListRow key={u.id} label={u.username} detail="Admin" icon="shield-checkmark-outline" tint={colors.brand} chevron={false} onPress={() => undefined} />
+            ) : (
+              <ListRow key={u.id} label={u.username} icon="person-outline" onPress={() => menu(u.username, [{ text: 'Delete user', icon: 'trash-outline', style: 'destructive', onPress: () => confirmDelete(u) }])} />
+            )
           )}
-
-          {addOpen ? (
-            <View style={styles.addForm}>
-              <TextInput
-                style={styles.input}
-                value={newUsername}
-                onChangeText={setNewUsername}
-                placeholder="Username"
-                placeholderTextColor={colors.textMuted}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-              <TextInput
-                style={styles.input}
-                value={newPassword}
-                onChangeText={setNewPassword}
-                placeholder="Password (min. 8 characters)"
-                placeholderTextColor={colors.textMuted}
-                secureTextEntry
-                autoCapitalize="none"
-              />
-              <TextInput
-                style={styles.input}
-                value={newPasswordConfirm}
-                onChangeText={setNewPasswordConfirm}
-                placeholder="Confirm password"
-                placeholderTextColor={colors.textMuted}
-                secureTextEntry
-                autoCapitalize="none"
-                onSubmitEditing={submitNewUser}
-              />
-              <View style={styles.addFormButtons}>
-                <TouchableOpacity
-                  style={styles.cancelButton}
-                  onPress={() => {
-                    setAddOpen(false);
-                    setNewUsername('');
-                    setNewPassword('');
-                    setNewPasswordConfirm('');
-                  }}
-                >
-                  <Text style={styles.cancelButtonText}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.button, creating && styles.buttonDisabled]} onPress={submitNewUser} disabled={creating}>
-                  {creating ? <ActivityIndicator color={colors.background} /> : <Text style={styles.buttonText}>Create User</Text>}
-                </TouchableOpacity>
-              </View>
-            </View>
-          ) : (
-            <TouchableOpacity style={styles.addRow} onPress={() => setAddOpen(true)}>
-              <Ionicons name="add-circle-outline" size={20} color={colors.brand} />
-              <Text style={styles.addRowText}>Add User</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-        <Text style={styles.hint}>Each user gets their own independent set of Server Profiles - nothing is shared between accounts.</Text>
-      </ScrollView>
-    </SafeAreaView>
+        </CardBlock>
+      )}
+      {addOpen ? (
+        <>
+          <GroupLabel>NEW USER</GroupLabel>
+          <Field label="Username" value={newUsername} onChangeText={setNewUsername} />
+          <Field label="Password (at least 8 characters)" value={newPassword} onChangeText={setNewPassword} secureTextEntry autoComplete="new-password" />
+          <Field label="Password again" value={newPasswordConfirm} onChangeText={setNewPasswordConfirm} secureTextEntry autoComplete="new-password" onSubmitEditing={submitNewUser} />
+          <ButtonRow>
+            <ActionButton label="Create user" primary busy={creating} onPress={() => void submitNewUser()} />
+            <ActionButton label="Cancel" onPress={closeForm} />
+          </ButtonRow>
+        </>
+      ) : (
+        <ActionButton label="Add user" icon="person-add-outline" onPress={() => setAddOpen(true)} />
+      )}
+    </SettingsPage>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  emptyText: { color: colors.textSecondary, textAlign: 'center' },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, paddingVertical: 8 },
-  iconButton: { padding: 8, width: 38 },
-  topBarTitle: { color: colors.textPrimary, fontWeight: '700', fontSize: 17 },
-  container: { padding: 16, gap: 14 },
-  sectionLabel: { color: colors.brand, fontSize: 14, fontWeight: '700', letterSpacing: 0.5, marginBottom: -2 },
-  card: { backgroundColor: colors.surface, borderRadius: 14, padding: 16, gap: 12 },
-  userRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
-  userRowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: 12, marginTop: 4 },
-  userRowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  userName: { color: colors.textPrimary, fontSize: 15, fontWeight: '600', flexShrink: 1, minWidth: 0 },
-  adminBadge: { backgroundColor: colors.brand, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  adminBadgeText: { color: colors.background, fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
-  rowIconButton: { padding: 6 },
-  addRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingTop: 12,
-    marginTop: 4,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  addRowText: { color: colors.brand, fontSize: 15, fontWeight: '700' },
-  addForm: {
-    gap: 10,
-    paddingTop: 14,
-    marginTop: 4,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  input: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    borderRadius: 8,
-    padding: 10,
-    backgroundColor: colors.surfaceAlt,
-    color: colors.textPrimary,
-    // 16px avoids iOS Safari's auto-zoom-on-focus for small inputs - see movies.tsx.
-    fontSize: 16,
-  },
-  addFormButtons: { flexDirection: 'row', justifyContent: 'flex-end', gap: 16, alignItems: 'center' },
-  cancelButton: { padding: 8 },
-  cancelButtonText: { color: colors.textSecondary, fontSize: 14, fontWeight: '700' },
-  button: { backgroundColor: colors.brand, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 16, alignItems: 'center' },
-  buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: colors.background, fontWeight: '700' },
-  hint: { color: colors.textSecondary, fontSize: 12, textAlign: 'center' },
-});

@@ -6,6 +6,7 @@ dist
 .expo
 android
 ios
+native
 .git
 .claude
 *.log

@@ -17,6 +17,8 @@ export interface LogoRowItem {
   id: number;
   name: string;
   logoUrl?: string;
+  /** Instead of a logo (genres). */
+  icon?: keyof typeof Ionicons.glyphMap;
 }
 
 export function LogoRow({
@@ -69,6 +71,8 @@ export function LogoRow({
                   cachePolicy="memory-disk"
                   tintColor={logoTintColor}
                 />
+              ) : item.icon ? (
+                <Ionicons name={item.icon} size={38} color={colors.sectionGreen} />
               ) : fallbackIcon ? (
                 <Ionicons name={fallbackIcon} size={32} color={logoTintColor ?? colors.textMuted} />
               ) : null}

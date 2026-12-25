@@ -399,11 +399,11 @@ export function DiscoverFilterSheet({
         title="Original Language"
         onClose={() => setNestedSheet(null)}
         options={[
-          { label: 'Any', onPress: () => setDraft((d) => ({ ...d, originalLanguage: undefined })) },
+          { label: 'Any', selected: !draft.originalLanguage, onPress: () => setDraft((d) => ({ ...d, originalLanguage: undefined })) },
           ...languages
             .filter((l) => l.english_name)
             .sort((a, b) => a.english_name.localeCompare(b.english_name))
-            .map((l) => ({ label: l.english_name, onPress: () => setDraft((d) => ({ ...d, originalLanguage: l })) })),
+            .map((l) => ({ label: l.english_name, selected: draft.originalLanguage?.iso_639_1 === l.iso_639_1, onPress: () => setDraft((d) => ({ ...d, originalLanguage: l })) })),
         ]}
       />
       <ActionSheet
@@ -411,10 +411,10 @@ export function DiscoverFilterSheet({
         title="Streaming Region"
         onClose={() => setNestedSheet(null)}
         options={[
-          { label: `Default (${defaultRegionName ?? '...'})`, onPress: () => setDraft((d) => ({ ...d, watchRegion: undefined })) },
+          { label: `Default (${defaultRegionName ?? '...'})`, selected: !draft.watchRegion, onPress: () => setDraft((d) => ({ ...d, watchRegion: undefined })) },
           ...watchRegions
             .sort((a, b) => a.english_name.localeCompare(b.english_name))
-            .map((r) => ({ label: r.english_name, onPress: () => setDraft((d) => ({ ...d, watchRegion: r })) })),
+            .map((r) => ({ label: r.english_name, selected: draft.watchRegion?.iso_3166_1 === r.iso_3166_1, onPress: () => setDraft((d) => ({ ...d, watchRegion: r })) })),
         ]}
       />
       <ActionSheet
@@ -422,9 +422,10 @@ export function DiscoverFilterSheet({
         title="Content Rating From"
         onClose={() => setNestedSheet(null)}
         options={[
-          { label: 'Any', onPress: () => setDraft((d) => ({ ...d, certificationGte: undefined })) },
+          { label: 'Any', selected: !draft.certificationGte, onPress: () => setDraft((d) => ({ ...d, certificationGte: undefined })) },
           ...certifications.map((c) => ({
             label: c.certification,
+            selected: draft.certificationGte === c.certification,
             onPress: () =>
               setDraft((d) => {
                 const gte = c.certification;
@@ -440,9 +441,10 @@ export function DiscoverFilterSheet({
         title="Content Rating To"
         onClose={() => setNestedSheet(null)}
         options={[
-          { label: 'Any', onPress: () => setDraft((d) => ({ ...d, certificationLte: undefined })) },
+          { label: 'Any', selected: !draft.certificationLte, onPress: () => setDraft((d) => ({ ...d, certificationLte: undefined })) },
           ...certifications.map((c) => ({
             label: c.certification,
+            selected: draft.certificationLte === c.certification,
             onPress: () =>
               setDraft((d) => {
                 const lte = c.certification;
@@ -458,7 +460,8 @@ export function DiscoverFilterSheet({
 
 function sortOptionsAsActionSheet(active: SortChoice, onSelect: (s: SortChoice) => void): ActionSheetOption[] {
   return SORT_OPTIONS.map((opt) => ({
-    label: opt.label + (opt.key === active.key && opt.direction === active.direction ? ' ✓' : ''),
+    label: opt.label,
+    selected: opt.key === active.key && opt.direction === active.direction,
     onPress: () => onSelect(opt),
   }));
 }
@@ -750,7 +753,7 @@ const styles = StyleSheet.create({
   chip: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
-    borderRadius: 20,
+    borderRadius: 8,
     paddingVertical: 7,
     paddingHorizontal: 14,
     backgroundColor: colors.surface,
@@ -764,7 +767,7 @@ const styles = StyleSheet.create({
     gap: 6,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
-    borderRadius: 20,
+    borderRadius: 8,
     paddingVertical: 6,
     paddingHorizontal: 12,
     backgroundColor: colors.surface,
@@ -774,7 +777,7 @@ const styles = StyleSheet.create({
   expandChip: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.sectionGreen,
-    borderRadius: 20,
+    borderRadius: 8,
     paddingVertical: 6,
     paddingHorizontal: 12,
   },

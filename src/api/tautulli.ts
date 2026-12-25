@@ -305,5 +305,5 @@ export const tautulliApi = {
     tautulliFetch<Partial<TautulliGraphData>>(config, 'get_plays_by_dayofweek', { time_range: String(days) }).then(normalizeGraph),
 
   getPlaysByMonth: (config: ServiceConfig, months = 12) =>
-    tautulliFetch<Partial<TautulliGraphData>>(config, 'get_plays_by_month', { time_range: String(months) }).then(normalizeGraph),
+    tautulliFetch<Partial<TautulliGraphData>>(config, 'get_plays_per_month', { time_range: String(months) }).then(normalizeGraph),
 };

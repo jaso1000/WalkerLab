@@ -393,12 +393,12 @@ const styles = StyleSheet.create({
   resultArea: { alignItems: 'center', paddingHorizontal: 16, paddingTop: 32 },
   resultCard: { alignItems: 'center', gap: 10 },
   resultTitle: { color: colors.textPrimary, fontSize: 20, fontWeight: '700', textAlign: 'center', maxWidth: 280 },
-  openButton: { paddingHorizontal: 24, paddingVertical: 10, borderRadius: 20, marginTop: 4 },
+  openButton: { paddingHorizontal: 24, paddingVertical: 10, borderRadius: 10, marginTop: 4 },
   openButtonText: { color: '#1A1300', fontWeight: '700', fontSize: 15 },
   // A normal in-flow element (not `position: absolute`) - reserves its own
   // space at the bottom of the column instead of floating over content,
   // so it can never overlap the result card or the bottom nav pill.
   spinBar: { alignItems: 'center', paddingTop: 16 },
-  spinButton: { paddingHorizontal: 40, paddingVertical: 16, borderRadius: 30, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
+  spinButton: { paddingHorizontal: 40, paddingVertical: 16, borderRadius: 14, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
   spinButtonText: { color: '#1A1300', fontWeight: '700', fontSize: 17 },
 });

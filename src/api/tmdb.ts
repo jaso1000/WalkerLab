@@ -239,8 +239,9 @@ export interface TmdbMovieDetail extends TmdbMovie {
 }
 
 // Full TV detail response (Discover's series detail page), requested with
-// `append_to_response=aggregate_credits,keywords`.
+// `append_to_response=aggregate_credits,keywords,content_ratings`.
 export interface TmdbTvDetail extends TmdbTv {
+  content_ratings?: { results: { iso_3166_1: string; rating: string }[] };
   episode_run_time?: number[];
   genres?: { id: number; name: string }[];
   networks?: { id: number; name: string }[];
@@ -590,7 +591,7 @@ export const tmdbApi = {
     tmdbFetch<TmdbMovieDetail>(config, `/movie/${id}`, { append_to_response: 'release_dates,credits,keywords' }),
 
   tvDetail: (config: ServiceConfig, id: number) =>
-    tmdbFetch<TmdbTvDetail>(config, `/tv/${id}`, { append_to_response: 'aggregate_credits,keywords' }),
+    tmdbFetch<TmdbTvDetail>(config, `/tv/${id}`, { append_to_response: 'aggregate_credits,keywords,content_ratings' }),
 
   // Fetches a series' external ids (specifically tvdbId) - needed before
   // adding a Discover TV result to Sonarr, since Sonarr's add endpoint

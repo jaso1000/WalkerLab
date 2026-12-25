@@ -22,6 +22,11 @@
         height: 100%;
         flex: 1;
       }
+      /* The box around a field is the app's own; the browser's white ring inside it isn't wanted. */
+      input:focus,
+      textarea:focus {
+        outline: none;
+      }
     </style>
     <!-- PWA "Add to Home Screen" support - Expo's default template only ever
     emits a tiny favicon.ico, which Chrome upscales into a blurry home-screen

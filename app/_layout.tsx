@@ -24,6 +24,7 @@ import { ServersProvider } from '../src/context/ServersContext';
 import { DEFAULT_STARTUP_SCREEN, getStartupScreen, startupRoute } from '../src/lib/startupScreen';
 import { checkForNewContent, registerBackgroundPolling } from '../src/lib/notificationPolling';
 import { getPollingPrefs } from '../src/lib/notificationPrefs';
+import { installWebHold } from '../src/lib/webHold';
 import { colors } from '../src/theme/colors';
 
 // React Navigation's DarkTheme, repointed at this app's own palette so
@@ -132,7 +133,9 @@ export default function RootLayout() {
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     document.documentElement.style.backgroundColor = colors.background;
+    document.documentElement.style.colorScheme = 'dark'; // dark scrollbars
     document.body.style.backgroundColor = colors.background;
+    installWebHold();
   }, []);
 
   return (

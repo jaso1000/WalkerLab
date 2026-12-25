@@ -8,6 +8,7 @@ import { itunesApi } from '../../../src/api/itunes';
 import { lastfmApi, LastfmArtist } from '../../../src/api/lastfm';
 import { useServers } from '../../../src/context/ServersContext';
 import { capitalizeWords } from '../../../src/lib/format';
+import { useGridColumns } from '../../../src/lib/responsive';
 import { useTabBarClearance } from '../../../src/lib/tabBarClearance';
 import { colors } from '../../../src/theme/colors';
 
@@ -52,6 +53,7 @@ function ArtistCard({ artist }: { artist: LastfmArtist }) {
 
 export default function DiscoverMusicCategoryScreen() {
   const tabBarClearance = useTabBarClearance();
+  const columns = useGridColumns();
   const { tag } = useLocalSearchParams<{ tag?: string }>();
   const { servers } = useServers();
   const config = servers.lastfm;
@@ -112,12 +114,14 @@ export default function DiscoverMusicCategoryScreen() {
         <FlatList
           data={items}
           keyExtractor={(item, i) => `${item.mbid || item.name}-${i}`}
-          numColumns={3}
+          // A new number of columns needs a new list.
+          key={columns}
+          numColumns={columns}
           contentContainerStyle={[styles.grid, { paddingBottom: tabBarClearance }]}
           onEndReachedThreshold={0.5}
           onEndReached={loadMore}
           ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.sectionGreen} style={{ marginVertical: 16 }} /> : null}
-          renderItem={({ item }) => <ArtistCard artist={item} />}
+          renderItem={({ item }) => <View style={{ width: `${100 / columns}%` }}><ArtistCard artist={item} /></View>}
           ListEmptyComponent={<Text style={styles.emptyText}>Nothing found.</Text>}
         />
       )}
@@ -131,7 +135,7 @@ const styles = StyleSheet.create({
   iconButton: { padding: 8, width: 38 },
   topBarTitle: { flex: 1, textAlign: 'center', color: colors.textPrimary, fontWeight: '700', fontSize: 17 },
   grid: { padding: 12, gap: 4 },
-  card: { flex: 1 / 3, padding: 6 },
+  card: { padding: 6 },
   art: { width: '100%', aspectRatio: 1, borderRadius: 10, backgroundColor: colors.surfaceAlt },
   artPlaceholder: { alignItems: 'center', justifyContent: 'center' },
   cardTitle: { color: colors.textPrimary, fontSize: 12, fontWeight: '600', marginTop: 6, textAlign: 'center' },

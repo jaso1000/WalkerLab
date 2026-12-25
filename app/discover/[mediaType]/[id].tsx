@@ -33,6 +33,7 @@ import { TagList } from '../../../src/components/TagList';
 import { useServers } from '../../../src/context/ServersContext';
 import { alert } from '../../../src/lib/alert';
 import { AVAILABILITY_OPTIONS, SONARR_MONITOR_OPTIONS, SonarrMonitorOption } from '../../../src/lib/constants';
+import { contentRating } from '../../../src/lib/contentRating';
 import { deletedLibrary } from '../../../src/lib/deletedLibrary';
 import { formatDate } from '../../../src/lib/format';
 import { FALLBACK_WATCH_REGION, getDefaultRegion, getLastQualityProfileId, setLastQualityProfileId } from '../../../src/lib/preferences';
@@ -91,6 +92,7 @@ export default function DiscoverDetailScreen() {
   const [monitored, setMonitored] = useState(true);
   const [monitorOption, setMonitorOption] = useState<SonarrMonitorOption>('all');
   const [searchOnAdd, setSearchOnAdd] = useState(true);
+  const [formOpen, setFormOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState<{ title: string; options: ActionSheetOption[] } | null>(null);
   // Keep/Stream - only offered when this Radarr/Sonarr is set up to stream (src/lib/streaming.ts).
@@ -331,7 +333,7 @@ export default function DiscoverDetailScreen() {
             </TouchableOpacity>
             <View style={styles.heroInfo}>
               <Text style={styles.title}>{title}</Text>
-              <Text style={styles.meta}>{[year, runtime ? `${runtime}m` : null].filter(Boolean).join(' · ')}</Text>
+              <Text style={styles.meta}>{[year, contentRating(detail, region), runtime ? `${runtime}m` : null].filter(Boolean).join(' · ')}</Text>
               {genres ? <Text style={styles.meta}>{genres}</Text> : null}
               {detail.vote_average || omdbRatings?.rottenTomatoes ? (
                 <View style={styles.ratingRow}>
@@ -370,7 +372,7 @@ export default function DiscoverDetailScreen() {
               style={[styles.addButton, { backgroundColor: actionTint }]}
               onPress={() => router.push(mediaType === 'movie' ? `/movie/${inLibraryId}` : `/series/${inLibraryId}`)}
             >
-              <Text style={[styles.addButtonText, { color: actionTextColor }]}>Already in Library — View</Text>
+              <Text style={[styles.addButtonText, { color: actionTextColor }]}>Open in Library</Text>
             </TouchableOpacity>
           ) : !canConfigure ? (
             <Text style={styles.emptyText}>
@@ -378,6 +380,10 @@ export default function DiscoverDetailScreen() {
             </Text>
           ) : missingTvdb ? (
             <Text style={styles.emptyText}>This show couldn&apos;t be matched to a TheTVDB entry, so it can&apos;t be added automatically.</Text>
+          ) : !formOpen ? (
+            <TouchableOpacity style={[styles.addButton, { backgroundColor: actionTint }]} onPress={() => setFormOpen(true)}>
+              <Text style={[styles.addButtonText, { color: actionTextColor }]}>Add to {mediaType === 'movie' ? 'Radarr' : 'Sonarr'}</Text>
+            </TouchableOpacity>
           ) : (
             <>
               <Text style={styles.sectionTitle}>Add to {mediaType === 'movie' ? 'Radarr' : 'Sonarr'}</Text>
@@ -388,7 +394,7 @@ export default function DiscoverDetailScreen() {
                   onPress={() =>
                     setMenu({
                       title: 'Quality Profile',
-                      options: profiles.map((p) => ({ label: p.name, onPress: () => setQualityProfileId(p.id) })),
+                      options: profiles.map((p) => ({ label: p.name, selected: p.id === qualityProfileId, onPress: () => setQualityProfileId(p.id) })),
                     })
                   }
                 />
@@ -399,7 +405,7 @@ export default function DiscoverDetailScreen() {
                     onPress={() =>
                       setMenu({
                         title: 'Storage',
-                        options: (['keep', 'stream'] as StorageMode[]).map((m) => ({ label: STORAGE_LABELS[m], onPress: () => chooseStorage(m) })),
+                        options: (['keep', 'stream'] as StorageMode[]).map((m) => ({ label: STORAGE_LABELS[m], selected: m === storage.mode, onPress: () => chooseStorage(m) })),
                       })
                     }
                   />
@@ -411,7 +417,7 @@ export default function DiscoverDetailScreen() {
                     onPress={() =>
                       setMenu({
                         title: 'Root Folder',
-                        options: keepFolders(rootFolders).map((f) => ({ label: f.path, onPress: () => setRootFolderPath(f.path) })),
+                        options: keepFolders(rootFolders).map((f) => ({ label: f.path, selected: f.path === rootFolderPath, onPress: () => setRootFolderPath(f.path) })),
                       })
                     }
                   />
@@ -426,6 +432,7 @@ export default function DiscoverDetailScreen() {
                           title: 'Minimum Availability',
                           options: AVAILABILITY_OPTIONS.map((o) => ({
                             label: o.label,
+                            selected: o.value === minimumAvailability,
                             onPress: () => setMinimumAvailability(o.value),
                           })),
                         })
@@ -442,6 +449,7 @@ export default function DiscoverDetailScreen() {
                         title: 'Monitor',
                         options: SONARR_MONITOR_OPTIONS.map((o) => ({
                           label: o.label,
+                          selected: o.value === monitorOption,
                           onPress: () => setMonitorOption(o.value),
                         })),
                       })
@@ -589,7 +597,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   deletedBannerText: { color: colors.textPrimary, fontSize: 12, fontWeight: '600', flex: 1 },
-  addSection: { padding: 16, gap: 10 },
+  addSection: { padding: 16, gap: 10, width: '100%', maxWidth: 640 },
   sectionTitle: { color: colors.textPrimary, fontSize: 17, fontWeight: '700', marginBottom: 6 },
   card: { backgroundColor: colors.surface, borderRadius: 14, paddingHorizontal: 16 },
   detailsCard: { backgroundColor: colors.surface, borderRadius: 14, padding: 16, margin: 16, marginBottom: 0, gap: 4 },

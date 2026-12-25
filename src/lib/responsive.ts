@@ -56,3 +56,8 @@ export function chunk<T>(items: T[], size: number): T[][] {
   }
   return result;
 }
+
+/** Posters across in a full-page grid: three on a phone, more as there's room. */
+export function useGridColumns(): number {
+  return Math.max(3, Math.floor(useContentWidth() / 170));
+}

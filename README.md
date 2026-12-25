@@ -27,8 +27,9 @@ A cross-platform (iOS + Android + Docker/web) app for managing your home media s
 
 ## Tech Stack
 
-- [Expo](https://expo.dev) (SDK 57) + React Native + TypeScript, [Expo Router](https://docs.expo.dev/router/introduction/)
-- On iOS/Android, talks directly to the Sonarr, Radarr, Lidarr, SABnzbd, NZBGet, qBittorrent, Transmission, Overseerr, TMDB, OMDb, Last.fm, Tautulli, and Portainer APIs, plus Apple's keyless iTunes Search/Marketing Tools endpoints for Music Discover cover art and new releases
+- Android phone and Android TV: native Kotlin + Jetpack Compose apps, in [`native/`](native)
+- Web and iOS: [Expo](https://expo.dev) (SDK 57) + React Native + TypeScript, [Expo Router](https://docs.expo.dev/router/introduction/)
+- The mobile and TV apps talk directly to the Sonarr, Radarr, Lidarr, SABnzbd, NZBGet, qBittorrent, Transmission, Overseerr, TMDB, OMDb, Last.fm, Tautulli, and Portainer APIs, plus Apple's keyless iTunes Search/Marketing Tools endpoints for Music Discover cover art and new releases
 - The Docker/web build adds a small Express + TypeScript backend (`server/`) that proxies every service call and stores credentials encrypted at rest — see [Installation](#installation) below
 
 ## Installation
@@ -37,7 +38,7 @@ Pick whichever fits how you want to run it — all three talk to the same servic
 
 ### Option 1: Android APK
 
-Download the latest APK from [Releases](../../releases/latest) and side-load it onto your device. No Play Store listing (yet) — you'll need to allow installs from unknown sources.
+Download the latest APK from [Releases](../../releases/latest) and side-load it onto your device: `WalkerLab-Phone.apk` for a phone or tablet, `WalkerLab-TV.apk` for Android TV / Google TV. Both can connect straight to your services or sign in to your own WalkerLab server. No Play Store listing (yet) — you'll need to allow installs from unknown sources.
 
 ### Option 2: Docker (self-hosted web)
 
@@ -73,12 +74,21 @@ Open `http://<server>:<port>` and the first visit runs the same setup wizard as 
 
 ### Option 4: Build from source
 
+The Android phone and TV apps (needs JDK 17 and the Android SDK):
+
+```bash
+cd native
+./gradlew assemblePhoneRelease assembleTvRelease
+```
+
+The web and iOS app:
+
 ```bash
 npm install
 npx expo start
 ```
 
-Scan the QR code with [Expo Go](https://expo.dev/go) (Android or iOS), or press `a` / `i` for an emulator/simulator.
+Scan the QR code with [Expo Go](https://expo.dev/go), or press `w` for the web version.
 
 ---
 

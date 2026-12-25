@@ -5,17 +5,15 @@
 // - web keeps real push/webhook delivery (it's always talking to an
 // already-hosted server), native just periodically checks Sonarr/Radarr/
 // Lidarr/Overseerr's own APIs directly and fires a local notification.
-import { Ionicons } from '@expo/vector-icons';
-import { Stack, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator } from 'react-native';
 import { ServiceName } from '../../src/api/types';
-import { ThemedSwitch } from '../../src/components/ThemedSwitch';
+import { ActionButton, CardBlock, GroupLabel, Hint, ListRow, SettingsPage } from '../../src/components/SettingsKit';
 import { useProfiles } from '../../src/context/ProfilesContext';
 import { useServers } from '../../src/context/ServersContext';
-import { alert } from '../../src/lib/alert';
+import { alert, menu } from '../../src/lib/alert';
 import {
   checkForNewContent,
   hasNotificationPermission,
@@ -25,7 +23,6 @@ import {
 } from '../../src/lib/notificationPolling';
 import { getPollingPrefs, PollIntervalMinutes, setPollingPrefs } from '../../src/lib/notificationPrefs';
 import { SERVICE_META } from '../../src/lib/serviceMeta';
-import { useTabBarClearance } from '../../src/lib/tabBarClearance';
 import { colors } from '../../src/theme/colors';
 
 const NOTIFIABLE_SERVICES: ServiceName[] = ['sonarr', 'radarr', 'lidarr', 'overseerr'];
@@ -34,7 +31,6 @@ const INTERVAL_OPTIONS: PollIntervalMinutes[] = [15, 30, 60];
 export default function NotificationsSettingsScreen() {
   const { activeProfileId } = useProfiles();
   const { servers } = useServers();
-  const tabBarClearance = useTabBarClearance();
 
   const [loading, setLoading] = useState(true);
   const [services, setServices] = useState<Partial<Record<ServiceName, boolean>>>({});
@@ -119,103 +115,49 @@ export default function NotificationsSettingsScreen() {
     });
   };
 
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.center}>
-        <ActivityIndicator color={colors.brand} />
-      </SafeAreaView>
-    );
-  }
-
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <Stack.Screen options={{ title: 'Push Notifications' }} />
-      <ScrollView contentContainerStyle={[styles.container, { paddingBottom: tabBarClearance }]}>
-        <Text style={styles.intro}>
-          WalkerLab checks Sonarr, Radarr, Lidarr and Overseerr directly on the interval below and notifies you when
-          something&apos;s new - nothing is hosted or relayed anywhere to make this work.
-        </Text>
-
-        <Text style={styles.groupLabel}>CHECK EVERY</Text>
-        <View style={styles.intervalRow}>
-          {INTERVAL_OPTIONS.map((minutes) => (
-            <TouchableOpacity
-              key={minutes}
-              style={[styles.intervalButton, intervalMinutes === minutes && styles.intervalButtonActive]}
-              onPress={() => changeInterval(minutes)}
-            >
-              <Text style={[styles.intervalButtonText, intervalMinutes === minutes && styles.intervalButtonTextActive]}>{minutes} min</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        <Text style={styles.webhookHint}>
-          A minimum, not a guarantee - Android can delay background checks under battery optimization regardless of
-          what&apos;s picked here.
-        </Text>
-
-        <TouchableOpacity style={styles.batteryRow} onPress={handleBatteryOptimization}>
-          <Ionicons name="battery-charging-outline" size={18} color={colors.brand} />
-          <Text style={styles.batteryRowText}>To improve the reliability of notifications, tap here to disable battery optimisations for WalkerLab</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-
-        <Text style={styles.groupLabel}>SERVICES</Text>
-        <View style={styles.card}>
-          {NOTIFIABLE_SERVICES.map((service, i) => {
-            const meta = SERVICE_META.find((s) => s.name === service);
-            if (!meta) return null;
-            const enabled = !!services[service];
-            const configured = !!servers[service];
-            return (
-              <View key={service} style={[styles.serviceRow, i > 0 && styles.serviceRowDivider]}>
-                <Ionicons name={meta.icon} size={18} color={meta.tint} style={styles.serviceIcon} />
-                <View style={styles.serviceLabelWrap}>
-                  <Text style={styles.serviceLabel}>{meta.label}</Text>
-                  {!configured ? <Text style={styles.serviceHint}>Configure {meta.label} in Settings first</Text> : null}
-                </View>
-                <ThemedSwitch
-                  value={enabled}
-                  onValueChange={(v) => toggleService(service, v)}
-                  disabled={!configured || saving}
-                  activeColor={meta.tint}
-                  inactiveColor={colors.textMuted}
-                  trackColor={{ false: colors.surfaceAlt, true: `${meta.tint}55` }}
+    <SettingsPage title="Push Notifications">
+      <Hint>
+        WalkerLab checks Sonarr, Radarr, Lidarr and Overseerr itself and tells you when something&apos;s new. Nothing is hosted or relayed
+        anywhere to make this work.
+      </Hint>
+      {loading ? (
+        <ActivityIndicator color={colors.brand} />
+      ) : (
+        <>
+          <GroupLabel>NOTIFY ME ABOUT</GroupLabel>
+          <CardBlock>
+            {NOTIFIABLE_SERVICES.map((service) => {
+              const meta = SERVICE_META.find((m) => m.name === service)!;
+              const ready = !!servers[service];
+              const on = !!services[service];
+              return (
+                <ListRow
+                  key={service}
+                  label={meta.label}
+                  detail={ready ? undefined : `Add ${meta.label} in Settings first`}
+                  icon={meta.icon}
+                  tint={ready ? meta.tint : colors.textMuted}
+                  toggle={on}
+                  onPress={() => (ready && !saving ? toggleService(service, !on) : undefined)}
                 />
-              </View>
-            );
-          })}
-        </View>
+              );
+            })}
+          </CardBlock>
 
-        <TouchableOpacity style={[styles.button, checkingNow && styles.buttonDisabled]} onPress={handleCheckNow} disabled={checkingNow}>
-          <Text style={styles.buttonText}>{checkingNow ? 'Checking…' : 'Check Now'}</Text>
-        </TouchableOpacity>
-      </ScrollView>
-    </SafeAreaView>
+          <GroupLabel>CHECKING</GroupLabel>
+          <CardBlock>
+            <ListRow
+              label="Check every"
+              value={`${intervalMinutes} min`}
+              onPress={() => menu('Check every', INTERVAL_OPTIONS.map((m) => ({ text: `${m} minutes`, selected: m === intervalMinutes, onPress: () => changeInterval(m) })))}
+            />
+            <ListRow label="Make it more reliable" detail="Turn off battery optimisation for WalkerLab" icon="battery-charging-outline" tint={colors.brand} onPress={handleBatteryOptimization} />
+          </CardBlock>
+          <Hint>Android can still leave longer gaps than this to save battery.</Hint>
+          <ActionButton label="Check now" icon="refresh" busy={checkingNow} onPress={() => void handleCheckNow()} />
+        </>
+      )}
+    </SettingsPage>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  center: { flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' },
-  container: { padding: 16, gap: 14 },
-  intro: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
-  groupLabel: { color: colors.textMuted, fontSize: 12, fontWeight: '700', letterSpacing: 0.5, marginTop: 6 },
-  intervalRow: { flexDirection: 'row', gap: 8 },
-  intervalButton: { flex: 1, backgroundColor: colors.surface, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
-  intervalButtonActive: { backgroundColor: colors.brand },
-  intervalButtonText: { color: colors.textSecondary, fontSize: 14, fontWeight: '600' },
-  intervalButtonTextActive: { color: colors.background },
-  webhookHint: { color: colors.textSecondary, fontSize: 12, lineHeight: 17 },
-  batteryRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderRadius: 12, padding: 14 },
-  batteryRowText: { flex: 1, color: colors.textPrimary, fontSize: 13, lineHeight: 18 },
-  card: { backgroundColor: colors.surface, borderRadius: 14, overflow: 'hidden' },
-  serviceRow: { flexDirection: 'row', alignItems: 'center', padding: 16 },
-  serviceRowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  serviceIcon: { marginRight: 10 },
-  serviceLabelWrap: { flex: 1 },
-  serviceLabel: { color: colors.textPrimary, fontSize: 15, fontWeight: '600' },
-  serviceHint: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
-  button: { backgroundColor: colors.brand, borderRadius: 10, padding: 14, alignItems: 'center' },
-  buttonDisabled: { opacity: 0.5 },
-  buttonText: { color: colors.background, fontWeight: '800', fontSize: 16 },
-});

@@ -911,9 +911,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 24,
+    borderRadius: 10,
+    backgroundColor: colors.surface,
     paddingHorizontal: 16,
     height: 44,
   },
@@ -921,7 +920,7 @@ const styles = StyleSheet.create({
   // focus for a text input with a computed font-size under 16px - see
   // movies.tsx's identical comment for the full explanation.
   searchInput: { flex: 1, color: colors.textPrimary, fontSize: 16 },
-  quickAddButton: { backgroundColor: colors.surface, borderRadius: 20, paddingHorizontal: 14, height: 44, justifyContent: 'center' },
+  quickAddButton: { backgroundColor: colors.surface, borderRadius: 10, paddingHorizontal: 14, height: 44, justifyContent: 'center' },
   quickAddText: { color: colors.textPrimary, fontSize: 13, fontWeight: '600' },
   filterRow: {
     flexDirection: 'row',

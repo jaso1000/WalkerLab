@@ -20,6 +20,7 @@ import {
 } from '../../../src/lib/discoverCategories';
 import { buildDiscoverParams, countActiveFilters, DiscoverFilters, EMPTY_FILTERS, SORT_OPTIONS } from '../../../src/lib/discoverFilters';
 import { badgeForMovie, badgeForSeries, buildLibraryIndex, EMPTY_LIBRARY_INDEX, LibraryIndex } from '../../../src/lib/libraryStatus';
+import { useGridColumns } from '../../../src/lib/responsive';
 import { useTabBarClearance } from '../../../src/lib/tabBarClearance';
 import { colors } from '../../../src/theme/colors';
 
@@ -53,9 +54,11 @@ const DEFAULT_SORT_BY_CATEGORY: Record<DiscoverCategory, DiscoverFilters['sort']
 // unrelated state changes (typing in the filter sheet, etc).
 const DiscoverGridCard = memo(function DiscoverGridCard({
   item,
+  columns,
   mediaType,
   library,
 }: {
+  columns: number;
   item: TmdbMovie | TmdbTv;
   mediaType: DiscoverMediaFilter;
   library: LibraryIndex;
@@ -67,7 +70,7 @@ const DiscoverGridCard = memo(function DiscoverGridCard({
   const posterUrl = tmdbImageUrl(item.poster_path);
   const badge = itemType === 'movie' ? badgeForMovie(item.id, library) : badgeForSeries(item.id, library);
   return (
-    <TouchableOpacity style={styles.card} onPress={() => router.push(`/discover/${itemType}/${item.id}`)}>
+    <TouchableOpacity style={[styles.card, { flex: 1 / columns, maxWidth: `${100 / columns}%` }]} onPress={() => router.push(`/discover/${itemType}/${item.id}`)}>
       <View>
         {posterUrl ? (
           <Image source={{ uri: posterUrl }} style={styles.poster} cachePolicy="memory-disk" />
@@ -89,19 +92,23 @@ const DiscoverGridCard = memo(function DiscoverGridCard({
 
 export default function DiscoverCategoryScreen() {
   const tabBarClearance = useTabBarClearance();
+  const columns = useGridColumns();
   // providerId/providerName/studioId/studioName: optional deep-link params
   // from the main Discover screen's Streaming Service/Studios rows - when
   // present, this screen skips straight to the filtered `/discover` query
   // with that provider/studio pre-selected instead of starting on the
   // category's own unfiltered data (see the `filters`/`filtersApplied` lazy
   // initializers below).
-  const { category, mediaType, providerId, providerName, studioId, studioName } = useLocalSearchParams<{
+  const { category, mediaType, providerId, providerName, studioId, studioName, genreName, movieGenre, tvGenre } = useLocalSearchParams<{
     category: DiscoverCategory;
     mediaType: DiscoverMediaFilter;
     providerId?: string;
     providerName?: string;
     studioId?: string;
     studioName?: string;
+    genreName?: string;
+    movieGenre?: string;
+    tvGenre?: string;
   }>();
   const { servers } = useServers();
   const config = servers.tmdb;
@@ -132,6 +139,8 @@ export default function DiscoverCategoryScreen() {
     if (studioId && studioName) {
       seeded.studio = { id: Number(studioId), name: studioName };
     }
+    if (genreName && movieGenre) seeded.movieGenres = [{ id: Number(movieGenre), name: genreName }];
+    if (genreName && tvGenre) seeded.tvGenres = [{ id: Number(tvGenre), name: genreName }];
     return seeded;
   });
   // Starts false (the screen still shows this category's own real data
@@ -139,10 +148,10 @@ export default function DiscoverCategoryScreen() {
   // deep-linked in with a provider/studio pre-selected, in which case the
   // filtered query is exactly what should show immediately - see the
   // `filters` initializer above for where that selection comes from.
-  const [filtersApplied, setFiltersApplied] = useState(!!(providerId || studioId));
+  const [filtersApplied, setFiltersApplied] = useState(!!(providerId || studioId || genreName));
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  const title = providerName ?? studioName ?? CATEGORY_LABELS[category] ?? 'Discover';
+  const title = providerName ?? studioName ?? genreName ?? CATEGORY_LABELS[category] ?? 'Discover';
   const showReleaseFilters = category === 'recent';
 
   // undefined (no filter) when every option is selected, so the "all
@@ -300,12 +309,14 @@ export default function DiscoverCategoryScreen() {
         <FlatList
           data={items}
           keyExtractor={(item) => String(item.id)}
-          numColumns={3}
+          // A new number of columns needs a new list.
+          key={columns}
+          numColumns={columns}
           contentContainerStyle={[styles.grid, { paddingBottom: tabBarClearance }]}
           onEndReachedThreshold={0.5}
           onEndReached={loadMore}
           ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.sectionGreen} style={{ marginVertical: 16 }} /> : null}
-          renderItem={({ item }) => <DiscoverGridCard item={item} mediaType={mediaType} library={library} />}
+          renderItem={({ item }) => <DiscoverGridCard item={item} columns={columns} mediaType={mediaType} library={library} />}
           ListEmptyComponent={<Text style={styles.emptyText}>Nothing found.</Text>}
         />
       )}
@@ -349,7 +360,7 @@ const styles = StyleSheet.create({
   filterChip: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
-    borderRadius: 20,
+    borderRadius: 8,
     paddingVertical: 6,
     paddingHorizontal: 14,
     backgroundColor: colors.surface,
@@ -358,7 +369,7 @@ const styles = StyleSheet.create({
   filterChipText: { color: colors.textSecondary, fontWeight: '600', fontSize: 13 },
   filterChipTextActive: { color: colors.sectionGreen },
   grid: { padding: 12, gap: 4 },
-  card: { flex: 1 / 3, padding: 6 },
+  card: { padding: 6 },
   poster: { width: '100%', aspectRatio: 2 / 3, borderRadius: 8, backgroundColor: colors.surfaceAlt },
   posterPlaceholder: {},
   badge: {

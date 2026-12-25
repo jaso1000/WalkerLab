@@ -5,21 +5,18 @@
 // nothing now (no server URL/login concept on web at all, no push/webhook
 // concept on native), so this is a genuine platform split, not a shared
 // file with branches.
-import { Ionicons } from '@expo/vector-icons';
-import { Stack, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { lidarrApi } from '../../src/api/lidarr';
 import { overseerrApi } from '../../src/api/overseerr';
 import { radarrApi } from '../../src/api/radarr';
 import { sonarrApi } from '../../src/api/sonarr';
 import { ServiceName } from '../../src/api/types';
-import { ThemedSwitch } from '../../src/components/ThemedSwitch';
+import { ActionButton, ButtonRow, CardBlock, Field, GroupLabel, Hint, ListRow, SettingsPage } from '../../src/components/SettingsKit';
 import { useProfiles } from '../../src/context/ProfilesContext';
 import { useServers } from '../../src/context/ServersContext';
 import { alert } from '../../src/lib/alert';
-import { useTabBarClearance } from '../../src/lib/tabBarClearance';
 import {
   disableNotifications,
   getConnection,
@@ -62,7 +59,6 @@ function formatAddress(cb: WebhookCallback): string {
 
 export default function NotificationsSettingsScreen() {
   const { activeProfileId } = useProfiles();
-  const tabBarClearance = useTabBarClearance();
   const { servers } = useServers();
 
   const [loading, setLoading] = useState(true);
@@ -239,188 +235,98 @@ export default function NotificationsSettingsScreen() {
     }
   };
 
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.center}>
-        <ActivityIndicator color={colors.brand} />
-      </SafeAreaView>
-    );
-  }
+  const addressForm = (
+    <>
+      <Hint>
+        Sonarr, Radarr, Lidarr and Overseerr send their news straight to this WalkerLab server, so they need the address they can reach it
+        at, not the one your browser uses: its LAN address if they&apos;re on the same network, or a public domain if you use a tunnel.
+      </Hint>
+      <Field label="This server's address" value={addressInput} onChangeText={setAddressInput} placeholder="192.168.1.50:3300 or https://your-domain.com" />
+      <ButtonRow>
+        <ActionButton label="Save" icon="checkmark" primary busy={savingAddress} disabled={!addressInput.trim()} onPress={() => void handleSaveAddress()} />
+        {webhookCallback ? <ActionButton label="Cancel" onPress={() => setEditingAddress(false)} /> : null}
+      </ButtonRow>
+    </>
+  );
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <Stack.Screen options={{ title: 'Push Notifications' }} />
-      <ScrollView contentContainerStyle={[styles.container, { paddingBottom: tabBarClearance }]}>
-        {!webhookCallback || editingAddress ? (
-          isAdmin ? (
-            <>
-              <Text style={styles.intro}>
-                Sonarr, Radarr, Lidarr and Overseerr need to know the address of this WalkerLab server to send it
-                notifications directly - not the address your browser uses. Enter the IP or domain and port this
-                server is reachable at (its LAN address if those services are on the same network, or a public
-                domain if you&apos;re using a tunnel).
-              </Text>
-              <View style={styles.card}>
-                <TextInput
-                  style={styles.input}
-                  placeholder="192.168.1.50:3300 or https://your-domain.com"
-                  placeholderTextColor={colors.textMuted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  value={addressInput}
-                  onChangeText={setAddressInput}
-                />
-              </View>
-              <TouchableOpacity
-                style={[styles.button, (savingAddress || !addressInput.trim()) && styles.buttonDisabled]}
-                onPress={handleSaveAddress}
-                disabled={savingAddress || !addressInput.trim()}
-              >
-                <Text style={styles.buttonText}>{savingAddress ? 'Saving…' : 'Save'}</Text>
-              </TouchableOpacity>
-              {webhookCallback && editingAddress ? (
-                <TouchableOpacity onPress={() => setEditingAddress(false)}>
-                  <Text style={styles.cancelText}>Cancel</Text>
-                </TouchableOpacity>
-              ) : null}
-            </>
-          ) : (
-            <Text style={styles.intro}>
-              Push notifications aren&apos;t set up yet for this server - ask your admin to enter this server&apos;s
-              address in Settings &gt; Push Notifications.
-            </Text>
-          )
+    <SettingsPage title="Push Notifications">
+      {loading ? (
+        <ActivityIndicator color={colors.brand} />
+      ) : !webhookCallback || editingAddress ? (
+        isAdmin ? (
+          addressForm
         ) : (
-          <>
-            <View style={styles.addressRow}>
-              <Ionicons name="server-outline" size={16} color={colors.textMuted} />
-              <View style={styles.addressTextWrap}>
-                <Text style={styles.addressLabel}>WalkerLab server address (what Sonarr/Radarr/Lidarr/Overseerr use to reach this server)</Text>
-                <Text style={styles.addressText}>{formatAddress(webhookCallback)}</Text>
-              </View>
-              {isAdmin ? (
-                <TouchableOpacity onPress={startEditingAddress}>
-                  <Text style={styles.editText}>Edit</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
+          <Hint>Notifications aren&apos;t set up on this server yet. Ask your admin to enter its address in Settings &gt; Push Notifications.</Hint>
+        )
+      ) : (
+        <>
+          <CardBlock>
+            <ListRow
+              label={formatAddress(webhookCallback)}
+              detail="Where your services reach this server"
+              icon="server-outline"
+              value={isAdmin ? 'Edit' : undefined}
+              chevron={isAdmin}
+              onPress={isAdmin ? startEditingAddress : () => undefined}
+            />
+            {connection ? <ListRow label="On in this browser" detail="Choose to turn off" icon="checkmark-circle" tint={colors.success} onPress={handleDisable} /> : null}
+          </CardBlock>
 
-            {!connection ? (
-              <>
-                <Text style={styles.intro}>
-                  Get notified in this browser when something new shows up - a Sonarr episode, Radarr movie, Lidarr
-                  album, or Overseerr request. Your browser will ask to confirm.
-                </Text>
-                <TouchableOpacity style={[styles.button, connecting && styles.buttonDisabled]} onPress={handleEnable} disabled={connecting}>
-                  <Text style={styles.buttonText}>{connecting ? 'Enabling…' : 'Enable Notifications'}</Text>
-                </TouchableOpacity>
-                {!isPushSupported() ? <Text style={styles.webhookHint}>This browser doesn&apos;t support push notifications.</Text> : null}
-              </>
-            ) : (
-              <>
-                <View style={styles.connectedRow}>
-                  <Ionicons name="checkmark-circle" size={18} color={colors.success} />
-                  <Text style={styles.connectedText}>Notifications enabled in this browser</Text>
-                  <TouchableOpacity onPress={handleDisable}>
-                    <Text style={styles.disconnectText}>Disable</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {loadingPrefs ? (
-                  <ActivityIndicator color={colors.brand} style={{ marginTop: 24 }} />
-                ) : (
-                  <View style={styles.card}>
-                    {NOTIFIABLE_SERVICES.map((service, i) => {
-                      const meta = SERVICE_META.find((s) => s.name === service);
-                      if (!meta) return null;
-                      const enabled = !!prefs[service];
-                      const url = webhookUrls[service];
-                      return (
-                        <View key={service} style={[styles.serviceBlock, i > 0 && styles.serviceBlockDivider]}>
-                          <View style={styles.serviceRow}>
-                            <Ionicons name={meta.icon} size={18} color={meta.tint} style={styles.serviceIcon} />
-                            <Text style={styles.serviceLabel}>{meta.label}</Text>
-                            {busyService === service ? (
-                              <ActivityIndicator size="small" color={meta.tint} />
-                            ) : (
-                              <ThemedSwitch
-                                value={enabled}
-                                onValueChange={(v) => toggleService(service, v)}
-                                activeColor={meta.tint}
-                                inactiveColor={colors.textMuted}
-                                trackColor={{ false: colors.surfaceAlt, true: `${meta.tint}55` }}
-                              />
-                            )}
-                          </View>
-                          {enabled && url ? (
-                            <View style={styles.webhookBox}>
-                              <TouchableOpacity
-                                style={[styles.autoSetupButton, { backgroundColor: meta.tint }, (autoSetupBusy === service || !servers[service]) && styles.buttonDisabled]}
-                                onPress={() => handleAutoSetup(service, url)}
-                                disabled={autoSetupBusy === service || !servers[service]}
-                              >
-                                {autoSetupBusy === service ? (
-                                  <ActivityIndicator size="small" color={colors.background} />
-                                ) : (
-                                  <Text style={styles.autoSetupButtonText}>
-                                    {servers[service] ? `Auto Setup in ${meta.label}` : `Configure ${meta.label} in Settings first`}
-                                  </Text>
-                                )}
-                              </TouchableOpacity>
-                              <Text style={styles.webhookHint}>
-                                Or paste this into {meta.label}&apos;s own webhook/notification settings by hand
-                                (long-press the URL below to copy):
-                              </Text>
-                              <Text style={styles.webhookUrl} selectable>
-                                {url}
-                              </Text>
-                            </View>
-                          ) : null}
-                        </View>
-                      );
-                    })}
+          {!connection ? (
+            <>
+              <Hint>Get a notification in this browser when there&apos;s a new episode, movie, album or request. Your browser will ask to confirm.</Hint>
+              <ActionButton label="Turn on notifications" icon="notifications-outline" primary busy={connecting} onPress={() => void handleEnable()} />
+              {!isPushSupported() ? <Hint>This browser doesn&apos;t support push notifications.</Hint> : null}
+            </>
+          ) : loadingPrefs ? (
+            <ActivityIndicator color={colors.brand} style={{ marginTop: 24 }} />
+          ) : (
+            <>
+              <GroupLabel>NOTIFY ME ABOUT</GroupLabel>
+              <CardBlock>
+                {NOTIFIABLE_SERVICES.map((service) => {
+                  const meta = SERVICE_META.find((m) => m.name === service)!;
+                  const on = !!prefs[service];
+                  return (
+                    <ListRow
+                      key={service}
+                      label={meta.label}
+                      detail={busyService === service ? 'Saving…' : undefined}
+                      icon={meta.icon}
+                      tint={meta.tint}
+                      toggle={on}
+                      onPress={() => (busyService ? undefined : void toggleService(service, !on))}
+                    />
+                  );
+                })}
+              </CardBlock>
+              {NOTIFIABLE_SERVICES.map((service) => {
+                const meta = SERVICE_META.find((m) => m.name === service)!;
+                const url = webhookUrls[service];
+                if (!prefs[service] || !url) return null;
+                return (
+                  <View key={service} style={{ gap: 10 }}>
+                    <GroupLabel>{meta.label.toUpperCase()}</GroupLabel>
+                    <ActionButton
+                      label={servers[service] ? `Set up in ${meta.label} for me` : `Add ${meta.label} in Settings first`}
+                      icon="construct-outline"
+                      busy={autoSetupBusy === service}
+                      disabled={!servers[service]}
+                      onPress={() => void handleAutoSetup(service, url)}
+                    />
+                    <Hint>{`Or paste this into ${meta.label}'s own webhook settings:`}</Hint>
+                    <Text selectable style={{ color: colors.textPrimary, fontSize: 13, backgroundColor: colors.surface, borderRadius: 10, padding: 12 }}>
+                      {url}
+                    </Text>
                   </View>
-                )}
-
-                <TouchableOpacity style={[styles.button, testing && styles.buttonDisabled]} onPress={handleTest} disabled={testing}>
-                  <Text style={styles.buttonText}>{testing ? 'Sending…' : 'Send Test Notification'}</Text>
-                </TouchableOpacity>
-              </>
-            )}
-          </>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+                );
+              })}
+              <ActionButton label="Send a test" icon="paper-plane-outline" busy={testing} onPress={() => void handleTest()} />
+            </>
+          )}
+        </>
+      )}
+    </SettingsPage>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  center: { flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' },
-  container: { padding: 16, gap: 14 },
-  intro: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
-  card: { backgroundColor: colors.surface, borderRadius: 14, overflow: 'hidden' },
-  input: { color: colors.textPrimary, fontSize: 15, paddingHorizontal: 16, paddingVertical: 14 },
-  button: { backgroundColor: colors.brand, borderRadius: 10, padding: 14, alignItems: 'center' },
-  buttonDisabled: { opacity: 0.5 },
-  buttonText: { color: colors.background, fontWeight: '800', fontSize: 16 },
-  cancelText: { color: colors.textSecondary, fontSize: 13, textAlign: 'center', marginTop: 4 },
-  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.surface, borderRadius: 10, padding: 12 },
-  addressTextWrap: { flex: 1, gap: 2 },
-  addressLabel: { color: colors.textMuted, fontSize: 11, lineHeight: 15 },
-  addressText: { color: colors.textPrimary, fontSize: 13, fontFamily: 'monospace' },
-  editText: { color: colors.brand, fontSize: 13, fontWeight: '700' },
-  connectedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  connectedText: { color: colors.textPrimary, fontSize: 14, fontWeight: '600', flex: 1 },
-  disconnectText: { color: colors.danger, fontSize: 13, fontWeight: '700' },
-  serviceBlock: { padding: 16, gap: 10 },
-  serviceBlockDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  serviceRow: { flexDirection: 'row', alignItems: 'center' },
-  serviceIcon: { marginRight: 10 },
-  serviceLabel: { color: colors.textPrimary, fontSize: 15, fontWeight: '600', flex: 1 },
-  webhookBox: { backgroundColor: colors.surfaceAlt, borderRadius: 10, padding: 12, gap: 6 },
-  autoSetupButton: { borderRadius: 8, paddingVertical: 10, alignItems: 'center', marginBottom: 2 },
-  autoSetupButtonText: { color: colors.background, fontWeight: '700', fontSize: 13 },
-  webhookHint: { color: colors.textSecondary, fontSize: 12, lineHeight: 17 },
-  webhookUrl: { color: colors.textPrimary, fontSize: 12, fontFamily: 'monospace' },
-});

@@ -21,6 +21,7 @@ import { Badge } from '../../../src/components/Badge';
 import { CastCrewSection } from '../../../src/components/CastCrewSection';
 import { FileDetailsCard } from '../../../src/components/FileDetailsCard';
 import { ReleaseTriptych } from '../../../src/components/ReleaseTriptych';
+import { PageButton, PageButtons } from '../../../src/components/PageButton';
 import { ReviewSources } from '../../../src/components/ReviewSources';
 import { StreamingProviders, streamingProviders } from '../../../src/components/StreamingProviders';
 import { TagList } from '../../../src/components/TagList';
@@ -132,6 +133,7 @@ export default function MovieDetailScreen() {
   const [searchMenuOpen, setSearchMenuOpen] = useState(false);
   const [availabilityMenuOpen, setAvailabilityMenuOpen] = useState(false);
   const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [fileExpanded, setFileExpanded] = useState(false);
 
   // Loads the movie + its file (if any) from Radarr, then layers on optional
@@ -255,9 +257,11 @@ export default function MovieDetailScreen() {
   };
 
   const searchMenuOptions: ActionSheetOption[] = [
-    { label: 'Automatic search', onPress: searchRelease },
+    { label: 'Automatic search', detail: 'Radarr picks the release', icon: 'flash-outline', onPress: searchRelease },
     {
       label: 'Interactive search',
+      detail: 'Choose the release yourself',
+      icon: 'list-outline',
       onPress: () =>
         router.push(`/movie/${movieId}/releases?title=${encodeURIComponent(movie?.title ?? 'Movie search')}`),
     },
@@ -265,11 +269,13 @@ export default function MovieDetailScreen() {
 
   const availabilityMenuOptions: ActionSheetOption[] = AVAILABILITY_OPTIONS.map((o) => ({
     label: o.label,
+    selected: o.value === movie?.minimumAvailability,
     onPress: () => setMinimumAvailability(o.value),
   }));
 
   const qualityMenuOptions: ActionSheetOption[] = profiles.map((p) => ({
     label: p.name,
+    selected: p.id === movie?.qualityProfileId,
     onPress: () => setQualityProfile(p.id),
   }));
 
@@ -375,9 +381,6 @@ export default function MovieDetailScreen() {
             <TouchableOpacity style={styles.circleButton} onPress={() => router.back()}>
               <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.circleButton} onPress={removeFromLibrary} disabled={busy}>
-              <Ionicons name="trash" size={20} color={colors.textPrimary} />
-            </TouchableOpacity>
           </SafeAreaView>
           <View style={styles.heroBottom}>
             <TouchableOpacity
@@ -412,21 +415,12 @@ export default function MovieDetailScreen() {
           </View>
         </ImageBackground>
 
-        <View style={styles.actionRow}>
-          <TouchableOpacity style={styles.actionChip} onPress={toggleMonitored}>
-            <Ionicons name={movie.monitored ? 'bookmark' : 'bookmark-outline'} size={18} color={colors.accent} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.actionChip, styles.actionChipWide]}
-            onPress={() => setQualityMenuOpen(true)}
-            disabled={profiles.length === 0}
-          >
-            <Text style={styles.actionChipText}>{profileName ?? file?.quality.quality.name ?? 'No file'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.actionChip} onPress={() => setSearchMenuOpen(true)} disabled={busy}>
-            <Ionicons name="search" size={18} color={colors.textPrimary} />
-          </TouchableOpacity>
-        </View>
+        <PageButtons>
+          <PageButton label="Monitor" full={movie.monitored ? 'Monitored' : 'Not monitored'} icon={movie.monitored ? 'bookmark' : 'bookmark-outline'} tint={colors.accent} onPress={toggleMonitored} />
+          <PageButton label={profileName ?? 'Quality'} icon="options-outline" onPress={() => setQualityMenuOpen(true)} />
+          <PageButton label="Search" icon="search" busy={busy} onPress={() => setSearchMenuOpen(true)} />
+          <PageButton label="More" icon="ellipsis-horizontal" onPress={() => setMoreOpen(true)} />
+        </PageButtons>
 
         {banner ? (
           <View style={styles.banner}>
@@ -511,6 +505,16 @@ export default function MovieDetailScreen() {
       </ScrollView>
 
       <ActionSheet
+        visible={moreOpen}
+        title={movie.title}
+        options={[
+          { label: 'Minimum availability', detail: availabilityLabel, icon: 'time-outline', onPress: () => setAvailabilityMenuOpen(true) },
+          ...(movie.movieFileId ? [{ label: 'Delete file', detail: 'Keeps the movie in your library', icon: 'document-outline' as const, destructive: true, onPress: deleteFile }] : []),
+          { label: 'Remove from library', icon: 'trash-outline', destructive: true, onPress: removeFromLibrary },
+        ]}
+        onClose={() => setMoreOpen(false)}
+      />
+      <ActionSheet
         visible={searchMenuOpen}
         title="Search"
         options={searchMenuOptions}
@@ -553,19 +557,6 @@ const styles = StyleSheet.create({
   heroInfo: { flex: 1, gap: 4 },
   title: { fontSize: 22, fontWeight: '800', color: colors.textPrimary },
   meta: { fontSize: 13, color: colors.textSecondary },
-  actionRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginTop: 14 },
-  actionChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: 10,
-    height: 44,
-    minWidth: 44,
-    paddingHorizontal: 12,
-  },
-  actionChipWide: { flex: 1 },
-  actionChipText: { color: colors.textPrimary, fontWeight: '700' },
   banner: { backgroundColor: colors.accentMuted, borderRadius: 14, padding: 16, margin: 16, marginTop: 14, gap: 4 },
   bannerTitle: { color: colors.textPrimary, fontWeight: '700', fontSize: 15 },
   bannerMessage: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },

@@ -1,6 +1,6 @@
 // Shared "Tags" card for movie/series/Discover detail pages - renders TMDB
 // keywords (or Radarr/Sonarr tags, depending on caller) as a wrapping row of
-// pill chips. Renders nothing when there are no tags to show.
+// small chips. Renders nothing when there are no tags to show.
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme/colors';
@@ -32,7 +32,7 @@ const styles = StyleSheet.create({
     gap: 5,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
-    borderRadius: 14,
+    borderRadius: 6,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
