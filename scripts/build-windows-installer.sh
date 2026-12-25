@@ -31,8 +31,8 @@ if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 
 # Pinned downloads, verified by SHA-256 before use. Bump both together.
-NODE_VERSION="24.22.3"
-NODE_SHA256="e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f"
+NODE_VERSION="24.24.0"
+NODE_SHA256="97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc"
 # WinSW .NET Framework 4.6.1 build: ~650 KB, and every supported Windows
 # Server (2016+) ships .NET Framework 4.6+ in-box - the self-contained
 # WinSW-x64.exe is 18 MB for no practical gain here.

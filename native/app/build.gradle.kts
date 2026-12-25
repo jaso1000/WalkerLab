@@ -16,8 +16,8 @@ android {
         applicationId = "com.jaso1000.walkerlab"
         minSdk = 24
         targetSdk = 36
-        versionCode = 21
-        versionName = "2.15.0"
+        versionCode = 22
+        versionName = "2.15.1"
     }
 
     flavorDimensions += "device"
